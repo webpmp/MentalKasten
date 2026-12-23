@@ -64,3 +64,12 @@ npm install
 
 # Start the development server
 npm run dev
+```
+## Contributing
+
+Contributions, bug reports, and UI/UX refinements are welcome. Feel free to open an issue or submit a pull request.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
