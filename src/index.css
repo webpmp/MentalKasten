@@ -1,0 +1,463 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Fraunces", Georgia, Cambria, serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ============================================================================
+ * 3-Theme Semantic Token System (WCAG AA >= 4.5:1 Contrast Enforced)
+ * ============================================================================ */
+
+/* 1. Warm Archival (Default) */
+:root,
+[data-theme="archival"] {
+  --canvas: #F7F5F2;
+  --surface: #FFFFFF;
+  --surface-muted: #EFECE6;
+  --border: #E5E0D8;
+  --border-strong: #CFC7BB;
+  --text-primary: #1C1917;
+  --text-secondary: #5C5651;
+  --text-muted: #68625C;
+  --cta-bg: #1C1917;
+  --cta-bg-hover: #2E2926;
+  --cta-text: #FFFFFF;
+  --header-bg: rgba(255, 255, 255, 0.84);
+
+  /* Note Type Badges & Accents */
+  --perm-fg: #2F4F48;
+  --perm-bg: #EEF3F1;
+  --perm-border: #D2DFDA;
+  --perm-accent: #2F4F48;
+  --perm-dot: #2F4F48;
+  --perm-border-style: solid;
+
+  --lit-fg: #384E63;
+  --lit-bg: #EFF2F5;
+  --lit-border: #D2DBE3;
+  --lit-accent: #384E63;
+  --lit-dot: #384E63;
+  --lit-border-style: solid;
+
+  --fleet-fg: #8A5636;
+  --fleet-bg: #F6EFEA;
+  --fleet-border: #E3D2C5;
+  --fleet-accent: #8A5636;
+  --fleet-dot: #8A5636;
+  --fleet-border-style: solid;
+
+  /* Relationship Tints (Calm Monochrome — shape conveys semantics) */
+  --rel-supports: #635D58;
+  --rel-disagrees: #635D58;
+  --rel-structure: #384E63;
+  --rel-related: #635D58;
+
+  /* Feedback / Danger */
+  --danger-fg: #9A342A;
+  --danger-bg: #FAF0EE;
+  --danger-border: #E7C8C3;
+  --dot-pattern: rgba(28, 25, 23, 0.045);
+}
+
+/* 2. Monochrome + Single Accent (Linear-style minimal) */
+[data-theme="monochrome"] {
+  --canvas: #F8F9FA;
+  --surface: #FFFFFF;
+  --surface-muted: #F1F3F5;
+  --border: #E5E7EB;
+  --border-strong: #CBD5E1;
+  --text-primary: #111827;
+  --text-secondary: #4B5563;
+  --text-muted: #5F6773;
+  --cta-bg: #0F766E;
+  --cta-bg-hover: #0D5F59;
+  --cta-text: #FFFFFF;
+  --header-bg: rgba(255, 255, 255, 0.85);
+
+  /* Permanent: Solid Dark Anchor Pill */
+  --perm-fg: #FFFFFF;
+  --perm-bg: #111827;
+  --perm-border: #111827;
+  --perm-accent: #111827;
+  --perm-dot: #FFFFFF;
+  --perm-border-style: solid;
+
+  /* Literature: Soft Slate Outline */
+  --lit-fg: #374151;
+  --lit-bg: #F3F4F6;
+  --lit-border: #D1D5DB;
+  --lit-accent: #4B5563;
+  --lit-dot: #4B5563;
+  --lit-border-style: solid;
+
+  /* Fleeting: Dashed Subtle Outline */
+  --fleet-fg: #4B5563;
+  --fleet-bg: #FFFFFF;
+  --fleet-border: #9CA3AF;
+  --fleet-accent: #6B7280;
+  --fleet-dot: #6B7280;
+  --fleet-border-style: dashed;
+
+  /* Relationship Tints (Calm Monochrome — shape conveys semantics) */
+  --rel-supports: #525B68;
+  --rel-disagrees: #525B68;
+  --rel-structure: #111827;
+  --rel-related: #525B68;
+
+  /* Feedback / Danger */
+  --danger-fg: #B91C1C;
+  --danger-bg: #FEF2F2;
+  --danger-border: #FECACA;
+  --dot-pattern: rgba(17, 24, 39, 0.04);
+}
+
+/* 3. Coastal Muted (Cool & airy) */
+[data-theme="coastal"] {
+  --canvas: #F6F7F8;
+  --surface: #FFFFFF;
+  --surface-muted: #EEF0F2;
+  --border: #E2E6EA;
+  --border-strong: #C8D0D8;
+  --text-primary: #18212B;
+  --text-secondary: #52606D;
+  --text-muted: #5F6E7B;
+  --cta-bg: #18212B;
+  --cta-bg-hover: #263342;
+  --cta-text: #FFFFFF;
+  --header-bg: rgba(255, 255, 255, 0.85);
+
+  /* Permanent: Deep Teal */
+  --perm-fg: #1E5F5E;
+  --perm-bg: #ECF4F4;
+  --perm-border: #C8DFDF;
+  --perm-accent: #1E5F5E;
+  --perm-dot: #1E5F5E;
+  --perm-border-style: solid;
+
+  /* Literature: Dusty Steel Blue */
+  --lit-fg: #435A70;
+  --lit-bg: #EEF2F5;
+  --lit-border: #CBD6DF;
+  --lit-accent: #435A70;
+  --lit-dot: #435A70;
+  --lit-border-style: solid;
+
+  /* Fleeting: Soft Mauve / Plum */
+  --fleet-fg: #6D4C64;
+  --fleet-bg: #F4EFF3;
+  --fleet-border: #DFCFD9;
+  --fleet-accent: #6D4C64;
+  --fleet-dot: #6D4C64;
+  --fleet-border-style: solid;
+
+  /* Relationship Tints (Calm Monochrome — shape conveys semantics) */
+  --rel-supports: #52606D;
+  --rel-disagrees: #52606D;
+  --rel-structure: #435A70;
+  --rel-related: #52606D;
+
+  /* Feedback / Danger */
+  --danger-fg: #8F3445;
+  --danger-bg: #FBF1F3;
+  --danger-border: #E8CCD1;
+  --dot-pattern: rgba(24, 33, 43, 0.04);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+/* Crisp airy canvas with ultra-subtle dot texture and ambient top glow */
+.app-canvas {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.85) 0%, transparent 62%),
+    radial-gradient(var(--dot-pattern) 1px, transparent 0);
+  background-size: 100% 100%, 24px 24px;
+}
+
+/* Optional subtle dot grid for the handwriting canvas */
+.handwrite-dot-grid {
+  background-color: var(--surface);
+  background-image: radial-gradient(rgba(24, 24, 27, 0.14) 1px, transparent 0);
+  background-size: 20px 20px;
+}
+
+/* Semantic Note Type Badges & Active Top Accent Stripes */
+.badge-permanent {
+  color: var(--perm-fg);
+  background-color: var(--perm-bg);
+  border-color: var(--perm-border);
+  border-style: var(--perm-border-style);
+}
+
+.badge-literature {
+  color: var(--lit-fg);
+  background-color: var(--lit-bg);
+  border-color: var(--lit-border);
+  border-style: var(--lit-border-style);
+}
+
+.badge-fleeting {
+  color: var(--fleet-fg);
+  background-color: var(--fleet-bg);
+  border-color: var(--fleet-border);
+  border-style: var(--fleet-border-style);
+}
+
+/* Primary CTA helper */
+.theme-cta {
+  background-color: var(--cta-bg);
+  color: var(--cta-text);
+}
+.theme-cta:hover {
+  background-color: var(--cta-bg-hover);
+}
+
+/* Rolodex 3D cylindrical wheel stage */
+.rolodex-stage {
+  perspective: 1400px;
+  perspective-origin: 50% 50%;
+  transform-style: preserve-3d;
+}
+
+.rolodex-card-3d {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+/* Slip Box card-catalog hover/peek physics (pointer devices only) */
+.slip-catalog-stack {
+  perspective: 1200px;
+}
+
+.slip-catalog-card {
+  transform-origin: bottom center;
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease;
+}
+
+.slip-catalog-peek {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 200ms ease-out,
+    opacity 180ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .slip-catalog-row:not([data-dragging="true"]):hover .slip-catalog-card {
+    transform: translateY(-6px) scale(1.008) rotateX(2.5deg) rotateZ(var(--slip-yaw, 0deg));
+    box-shadow:
+      0 -8px 22px -10px rgba(0, 0, 0, 0.14),
+      0 8px 20px -10px rgba(0, 0, 0, 0.1);
+    border-color: var(--border-strong);
+  }
+
+  .slip-catalog-row:not([data-dragging="true"]):hover + .slip-catalog-row:not([data-dragging="true"]) .slip-catalog-card {
+    transform: translateY(3px);
+  }
+
+  .slip-catalog-row:not([data-dragging="true"]):hover .slip-catalog-peek {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+/* Clean minimal scrollbars */
+.paper-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.paper-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.paper-scroll::-webkit-scrollbar-thumb {
+  background: rgba(113, 113, 122, 0.24);
+  border-radius: 9999px;
+}
+.paper-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(113, 113, 122, 0.42);
+}
+
+/* Hide scrollbars on horizontal touch toolbars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rolodex-card-3d,
+  .slip-catalog-card,
+  .slip-catalog-peek {
+    transition-duration: 0.01ms !important;
+  }
+
+  .slip-catalog-row:hover .slip-catalog-card,
+  .slip-catalog-row:hover + .slip-catalog-row .slip-catalog-card {
+    transform: none !important;
+  }
+}
+
+/* ============================================================================
+ * Strict Black-and-White Hard-Copy Index Cards (@media print)
+ * Overrides every on-screen theme for crisp, ink-saving monochrome output.
+ * ============================================================================ */
+.print-only-portal {
+  display: none;
+}
+
+/* Monochrome Note Type Badges (differentiated by border & fill, zero color) */
+.print-badge-permanent {
+  background-color: #000000 !important;
+  color: #FFFFFF !important;
+  border: 1px solid #000000 !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-badge-literature {
+  background-color: #FFFFFF !important;
+  color: #000000 !important;
+  border: 1px solid #000000 !important;
+}
+
+.print-badge-fleeting {
+  background-color: #FFFFFF !important;
+  color: #27272A !important;
+  border: 1px dashed #27272A !important;
+}
+
+@media print {
+  :root,
+  [data-theme="archival"],
+  [data-theme="monochrome"],
+  [data-theme="coastal"] {
+    --canvas: #FFFFFF !important;
+    --surface: #FFFFFF !important;
+    --surface-muted: #FFFFFF !important;
+    --border: #000000 !important;
+    --text-primary: #000000 !important;
+    --text-secondary: #27272A !important;
+    --text-muted: #27272A !important;
+  }
+
+  html,
+  body {
+    background: #FFFFFF !important;
+    background-image: none !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: auto !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-portal {
+    display: block !important;
+    width: 100%;
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+
+  .print-only-portal * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .print-sheet-4up {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.25in;
+    width: 100%;
+  }
+
+  .print-index-card {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+
+  .print-index-card-4up {
+    width: 100%;
+    padding: 0.22in;
+    border: 1px solid #000000 !important;
+  }
+
+  .print-index-card-4up.is-landscape {
+    height: 3.35in;
+  }
+
+  .print-index-card-4up.is-portrait {
+    height: 4.75in;
+  }
+
+  .print-index-card-4up.with-crop-marks {
+    border: 1px dashed #52525B !important;
+  }
+
+  .print-index-card-single {
+    width: 100%;
+    padding: 0.22in;
+    border: 1px solid #000000 !important;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .print-index-card-single.is-4x6.is-landscape {
+    height: 3.55in;
+  }
+
+  .print-index-card-single.is-4x6.is-portrait {
+    height: 5.55in;
+  }
+
+  .print-index-card-single.is-3x5.is-landscape {
+    height: 2.64in;
+  }
+
+  .print-index-card-single.is-3x5.is-portrait {
+    height: 4.64in;
+  }
+
+  .print-index-card-single:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .print-index-card-single.with-crop-marks {
+    border: 1px dashed #52525B !important;
+  }
+}

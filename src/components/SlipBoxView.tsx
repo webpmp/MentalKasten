@@ -1,0 +1,706 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  closestCenter,
+  DndContext,
+  DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
+  IconArchive,
+  IconGripVertical,
+  IconPlus,
+  IconSearch,
+  IconX,
+} from '@tabler/icons-react';
+import { getBacklinks, NOTE_TYPE_META, sortNotesForDeck } from '../lib/zettel';
+import { LinkRelationship, Note, NoteType, SlipBoxFilter } from '../types/note';
+import { NoteCardEditor } from './NoteCardEditor';
+import { NoteTypeIcon } from './NoteTypeIcon';
+import { TouchSelect } from './TouchSelect';
+
+type SlipBoxSort = 'custom' | 'folgezettel' | 'updated' | 'title';
+
+const SLIPBOX_SORT_STORAGE_KEY = 'mentalkasten_slipbox_sort_v1';
+
+const SORT_OPTIONS: Array<{ value: SlipBoxSort; label: string }> = [
+  { value: 'custom', label: 'Custom Order' },
+  { value: 'folgezettel', label: 'ID (Folgezettel)' },
+  { value: 'updated', label: 'Recently Updated' },
+  { value: 'title', label: 'Title (A–Z)' },
+];
+
+function loadSavedSlipBoxSort(): SlipBoxSort {
+  if (typeof window === 'undefined') return 'custom';
+  try {
+    const raw = window.localStorage.getItem(SLIPBOX_SORT_STORAGE_KEY);
+    if (
+      raw === 'custom' ||
+      raw === 'folgezettel' ||
+      raw === 'updated' ||
+      raw === 'title'
+    ) {
+      return raw;
+    }
+  } catch {
+    // Ignore storage read errors in restricted sandboxes
+  }
+  return 'custom';
+}
+
+function compareFolgezettelIds(aId: string, bId: string): number {
+  const tokenPattern = /(\d+|[a-zA-Z]+|[^a-zA-Z\d]+)/g;
+  const aTokens = aId.match(tokenPattern) ?? [aId];
+  const bTokens = bId.match(tokenPattern) ?? [bId];
+  const len = Math.min(aTokens.length, bTokens.length);
+
+  for (let i = 0; i < len; i += 1) {
+    const aSeg = aTokens[i];
+    const bSeg = bTokens[i];
+    if (aSeg === bSeg) continue;
+
+    const aIsNum = /^\d+$/.test(aSeg);
+    const bIsNum = /^\d+$/.test(bSeg);
+    if (aIsNum && bIsNum) {
+      const diff = Number(aSeg) - Number(bSeg);
+      if (diff !== 0) return diff;
+    } else if (aIsNum !== bIsNum) {
+      return aIsNum ? -1 : 1;
+    } else {
+      const cmp = aSeg.localeCompare(bSeg, undefined, { sensitivity: 'base' });
+      if (cmp !== 0) return cmp;
+    }
+  }
+
+  return aTokens.length - bTokens.length;
+}
+
+function getPlainTextExcerpt(content: string): string {
+  if (!content) return '';
+  return content
+    .replace(/\r\n/g, '\n')
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^>\s?/gm, '')
+    .replace(/^[-*+]\s+/gm, '')
+    .replace(/^\d+\.\s+/gm, '')
+    .replace(/(\*\*|__|\*|_|`|~~)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+interface SlipBoxViewProps {
+  notes: Note[];
+  noteOrder: string[];
+  selectedNoteId: string | null;
+  filter: SlipBoxFilter;
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
+  onFilterChange: (filter: SlipBoxFilter) => void;
+  onSelectNote: (id: string) => void;
+  onReorderNotes: (orderedIds: string[]) => void;
+  onUpdateNote: (id: string, patch: Partial<Note>) => void;
+  onAddLink: (sourceId: string, targetId: string, relationship: LinkRelationship) => void;
+  onRemoveLink: (sourceId: string, targetId: string) => void;
+  onDeleteNote: (id: string) => void;
+  onOpenDistill: (note: Note) => void;
+  onOpenCapture: (defaultType?: NoteType) => void;
+  onPrintSingleCard: (noteId: string) => void;
+  onOpenHelp: () => void;
+}
+
+interface SortableSlipRowProps {
+  card: Note;
+  idx: number;
+  isLast: boolean;
+  isSelected: boolean;
+  totalConnections: number;
+  canDrag: boolean;
+  onOpenCard: (id: string) => void;
+}
+
+const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
+  card,
+  idx,
+  isLast,
+  isSelected,
+  totalConnections,
+  canDrag,
+  onOpenCard,
+}) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: card.id, disabled: !canDrag });
+
+  const typeMeta = NOTE_TYPE_META[card.type];
+  const excerpt = useMemo(() => getPlainTextExcerpt(card.content), [card.content]);
+  const yawDeg = idx % 2 === 0 ? '-0.35deg' : '0.35deg';
+
+  // Strictly maintain natural back-to-front card-catalog stacking order (only an actively dragged card lifts above all others)
+  const rowStyle: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    zIndex: isDragging ? 60 : idx + 1,
+  };
+
+  const cardStyle = {
+    '--slip-yaw': yawDeg,
+  } as React.CSSProperties;
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={rowStyle}
+      data-dragging={isDragging ? 'true' : undefined}
+      className={`slip-catalog-row relative ${idx > 0 ? '-mt-4' : ''} ${
+        isDragging ? 'opacity-95' : ''
+      }`}
+    >
+      <div
+        style={cardStyle}
+        className={`slip-catalog-card w-full bg-[var(--surface)] border flex items-stretch ${
+          isDragging || isLast ? 'rounded-2xl' : 'rounded-t-2xl rounded-b-md'
+        } ${
+          isDragging
+            ? 'border-[var(--border-strong)] shadow-[0_18px_36px_-10px_rgba(0,0,0,0.2)]'
+            : isSelected
+            ? 'border-[var(--border-strong)] ring-2 ring-[var(--text-primary)]/10 shadow-[0_-4px_14px_-4px_rgba(0,0,0,0.1)]'
+            : idx > 0
+            ? 'border-[var(--border)] shadow-[0_-4px_12px_-4px_rgba(0,0,0,0.08)]'
+            : 'border-[var(--border)] shadow-[0_-2px_10px_rgba(0,0,0,0.03)]'
+        }`}
+      >
+        <button
+          type="button"
+          {...(canDrag ? attributes : {})}
+          {...(canDrag ? listeners : {})}
+          disabled={!canDrag}
+          aria-label={
+            canDrag
+              ? `Reorder note ${card.id}`
+              : 'Reordering available in Custom Order'
+          }
+          title={
+            canDrag
+              ? 'Hold or drag to reorder'
+              : 'Switch to Custom Order to reorder'
+          }
+          className={`min-w-[44px] flex items-center justify-center shrink-0 transition-colors ${
+            canDrag
+              ? 'text-[var(--text-muted)]/65 hover:text-[var(--text-primary)] cursor-grab active:cursor-grabbing touch-none'
+              : 'text-[var(--text-muted)]/25 cursor-not-allowed'
+          }`}
+        >
+          <IconGripVertical className="w-4 h-4" stroke={1.75} />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onOpenCard(card.id)}
+          aria-label={`Open ${typeMeta.shortLabel} note ${card.id}: ${card.title || 'Untitled note'}`}
+          className={`flex-1 min-w-0 text-left pt-4 pr-4 sm:pr-5 pl-1 cursor-pointer min-h-[72px] ${
+            isLast ? 'pb-4' : 'pb-7'
+          }`}
+        >
+          {/* Line 1 (Primary): Readable 2-Line Title Hero */}
+          <h3 className="text-[15.5px] sm:text-base font-medium text-[var(--text-primary)] leading-snug line-clamp-2">
+            {card.title || 'Untitled note'}
+          </h3>
+
+          {/* Line 2 (Secondary Metadata): Semantic note-type icon + Note ID on left, link count on right */}
+          <div className="flex items-center justify-between gap-3 mt-1.5">
+            <span className="inline-flex items-center gap-1.5 min-w-0">
+              <NoteTypeIcon type={card.type} className="w-3.5 h-3.5" />
+              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)] truncate">
+                {card.id}
+              </span>
+            </span>
+
+            {totalConnections > 0 && (
+              <span className="text-xs font-mono tabular-nums text-[var(--text-muted)] shrink-0">
+                {totalConnections} {totalConnections === 1 ? 'link' : 'links'}
+              </span>
+            )}
+          </div>
+
+          {/* Collapsible 2-Line Content Peek (expands smoothly on pointer hover) */}
+          {excerpt && (
+            <div className="slip-catalog-peek">
+              <div className="overflow-hidden">
+                <p className="pt-2.5 text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2">
+                  {excerpt}
+                </p>
+              </div>
+            </div>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
+  notes,
+  noteOrder,
+  selectedNoteId,
+  filter,
+  searchQuery,
+  onSearchChange,
+  onFilterChange,
+  onSelectNote,
+  onReorderNotes,
+  onUpdateNote,
+  onAddLink,
+  onRemoveLink,
+  onDeleteNote,
+  onOpenDistill,
+  onOpenCapture,
+  onPrintSingleCard,
+  onOpenHelp,
+}) => {
+  const [editorSheetOpen, setEditorSheetOpen] = useState(false);
+  const [sortBy, setSortBy] = useState<SlipBoxSort>(() => loadSavedSlipBoxSort());
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SLIPBOX_SORT_STORAGE_KEY, sortBy);
+    } catch {
+      // Ignore storage write errors in restricted sandboxes
+    }
+  }, [sortBy]);
+
+  // Configure @dnd-kit sensors with TouchSensor delay so vertical scroll never triggers accidental drag
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 180, tolerance: 5 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const counts = useMemo(() => {
+    const active = notes.filter((n) => n.status === 'active');
+    return {
+      all: active.length,
+      fleeting: active.filter((n) => n.type === 'fleeting').length,
+      literature: active.filter((n) => n.type === 'literature').length,
+      permanent: active.filter((n) => n.type === 'permanent').length,
+      archived: notes.filter((n) => n.status === 'archived').length,
+    };
+  }, [notes]);
+
+  const drawerCards = useMemo(() => {
+    let subset: Note[];
+    if (filter === 'archived') {
+      subset = notes.filter((n) => n.status === 'archived');
+    } else if (filter === 'all') {
+      subset = notes.filter((n) => n.status === 'active');
+    } else {
+      subset = notes.filter((n) => n.status === 'active' && n.type === filter);
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      subset = subset.filter(
+        (n) =>
+          n.id.toLowerCase().includes(q) ||
+          n.title.toLowerCase().includes(q) ||
+          n.content.toLowerCase().includes(q) ||
+          n.tags.some((t) => t.toLowerCase().includes(q))
+      );
+    }
+
+    if (sortBy === 'folgezettel') {
+      return [...subset].sort((a, b) => compareFolgezettelIds(a.id, b.id));
+    }
+    if (sortBy === 'updated') {
+      return [...subset].sort((a, b) => b.updatedAt - a.updatedAt);
+    }
+    if (sortBy === 'title') {
+      return [...subset].sort((a, b) =>
+        (a.title || a.id).localeCompare(b.title || b.id, undefined, {
+          numeric: true,
+          sensitivity: 'base',
+        })
+      );
+    }
+    return sortNotesForDeck(subset, noteOrder);
+  }, [notes, noteOrder, filter, searchQuery, sortBy]);
+
+  const activeNote = useMemo(() => {
+    if (!selectedNoteId) return null;
+    return notes.find((n) => n.id === selectedNoteId) ?? null;
+  }, [notes, selectedNoteId]);
+
+  // Close sheet if the active note is removed
+  useEffect(() => {
+    if (editorSheetOpen && !activeNote) {
+      setEditorSheetOpen(false);
+    }
+  }, [editorSheetOpen, activeNote]);
+
+  // Bubble-phase Escape dismissal & body scroll lock so nested popovers (like [[ link picker) handle Escape first
+  useEffect(() => {
+    if (!editorSheetOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        setEditorSheetOpen(false);
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [editorSheetOpen]);
+
+  const handleOpenCard = (id: string) => {
+    onSelectNote(id);
+    setEditorSheetOpen(true);
+  };
+
+  const handleNavigateNote = (targetId: string) => {
+    const target = notes.find((n) => n.id === targetId);
+    if (!target) return;
+    if (target.status === 'archived') {
+      onFilterChange('archived');
+    } else if (filter !== 'all' && filter !== target.type) {
+      onFilterChange('all');
+    }
+    onSearchChange('');
+    onSelectNote(targetId);
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const visibleIds = drawerCards.map((c) => c.id);
+    const oldVisibleIdx = visibleIds.indexOf(String(active.id));
+    const newVisibleIdx = visibleIds.indexOf(String(over.id));
+    if (oldVisibleIdx === -1 || newVisibleIdx === -1) return;
+
+    const reorderedVisible = arrayMove(visibleIds, oldVisibleIdx, newVisibleIdx);
+
+    // Splice the reordered subset back into the full persisted noteOrder
+    const visibleSet = new Set(visibleIds);
+    const fullOrder = [...noteOrder];
+    notes.forEach((n) => {
+      if (!fullOrder.includes(n.id)) fullOrder.push(n.id);
+    });
+
+    let cursor = 0;
+    const nextOrder = fullOrder.map((id) => {
+      if (visibleSet.has(id)) {
+        const replacement = reorderedVisible[cursor];
+        cursor += 1;
+        return replacement;
+      }
+      return id;
+    });
+
+    onReorderNotes(nextOrder);
+  };
+
+  const canDrag = sortBy === 'custom' && searchQuery.trim().length === 0;
+  const activeSortLabel =
+    SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label ?? 'Custom Order';
+
+  const dividerTabs: Array<{ id: SlipBoxFilter; label: string; count: number }> = [
+    { id: 'all', label: 'All', count: counts.all },
+    { id: 'fleeting', label: 'Inbox', count: counts.fleeting },
+    { id: 'literature', label: 'Literature', count: counts.literature },
+    { id: 'permanent', label: 'Permanent', count: counts.permanent },
+  ];
+
+  const editorSheetPortal =
+    typeof document !== 'undefined'
+      ? createPortal(
+          <AnimatePresence>
+            {editorSheetOpen && activeNote && (
+              <div
+                className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-6 no-print"
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Editing note ${activeNote.title || activeNote.id}`}
+              >
+                {/* Dimmed Backdrop */}
+                <motion.div
+                  key="slip-editor-backdrop"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  onClick={() => setEditorSheetOpen(false)}
+                  className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
+                  aria-hidden="true"
+                />
+
+                {/* Focused Borderless Editor Overlay Sheet */}
+                <motion.div
+                  key="slip-editor-panel"
+                  initial={{ opacity: 0, y: 40, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 32, scale: 0.98 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+                  className="relative z-10 w-full max-w-3xl h-[93dvh] sm:h-auto sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--canvas)] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.28)] overflow-hidden"
+                >
+                  {/* Mobile Grab Handle */}
+                  <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+                    <span
+                      className="w-10 h-1 rounded-full bg-[var(--border-strong)]/70"
+                      aria-hidden="true"
+                    />
+                  </div>
+
+                  {/* Sheet Top Bar */}
+                  <div className="px-4 sm:px-6 py-2.5 border-b border-[var(--border)]/60 flex items-center justify-end gap-1.5 shrink-0 bg-[var(--surface)]/80 backdrop-blur-md">
+                    <button
+                      type="button"
+                      onClick={() => setEditorSheetOpen(false)}
+                      className="px-5 min-h-[44px] text-sm font-medium theme-cta rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Done
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditorSheetOpen(false)}
+                      aria-label="Close note editor"
+                      className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
+                    >
+                      <IconX className="w-5 h-5" stroke={1.75} />
+                    </button>
+                  </div>
+
+                  {/* Independent Scrollable Note Editor Body */}
+                  <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain paper-scroll p-3 sm:p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+                    <NoteCardEditor
+                      note={activeNote}
+                      allNotes={notes}
+                      onUpdateNote={onUpdateNote}
+                      onAddLink={onAddLink}
+                      onRemoveLink={onRemoveLink}
+                      onDeleteNote={(id) => {
+                        onDeleteNote(id);
+                        setEditorSheetOpen(false);
+                      }}
+                      onNavigateNote={handleNavigateNote}
+                      onOpenDistill={(n) => {
+                        setEditorSheetOpen(false);
+                        onOpenDistill(n);
+                      }}
+                      onPrintSingleCard={(id) => {
+                        setEditorSheetOpen(false);
+                        onPrintSingleCard(id);
+                      }}
+                      onOpenHelp={onOpenHelp}
+                    />
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )
+      : null;
+
+  return (
+    <section
+      className="flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-28 md:pb-16"
+      aria-label="Slip Box Drawer View"
+    >
+      <div className="flex flex-col gap-3.5">
+        {/* Filter Tabs */}
+        <div
+          className="flex items-center gap-1 p-1 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] overflow-x-auto no-scrollbar"
+          role="tablist"
+          aria-label="Slip box drawer filters"
+        >
+          {dividerTabs.map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onFilterChange(tab.id)}
+                className={`px-3.5 sm:px-4 min-h-[44px] text-sm font-medium rounded-full transition-all cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+                  active
+                    ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {tab.id !== 'all' && tab.id !== 'archived' && (
+                  <NoteTypeIcon type={tab.id} className="w-4 h-4" />
+                )}
+                <span>{tab.label}</span>
+                <span
+                  className={`font-mono text-xs tabular-nums ${
+                    active ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filter === 'archived'}
+            onClick={() => onFilterChange('archived')}
+            title="Archived notes"
+            className={`ml-auto px-3.5 min-h-[44px] min-w-[44px] text-sm font-medium rounded-full transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+              filter === 'archived'
+                ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <IconArchive className="w-4 h-4" stroke={1.75} aria-hidden="true" />
+            <span className="font-mono text-xs tabular-nums">{counts.archived}</span>
+          </button>
+        </div>
+
+        {/* Full-Width Centered Archival Drawer Container */}
+        <div className="rounded-2xl bg-[var(--surface-muted)]/80 border border-[var(--border)] p-3.5 sm:p-5 shadow-[inset_0_2px_10px_rgba(0,0,0,0.03)]">
+          {/* Search, Sort & Add Slip Row */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 mb-4">
+            <div className="relative flex-1 min-w-[180px]">
+              <IconSearch
+                className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                stroke={1.75}
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Filter drawer..."
+                className="w-full pl-10 pr-3.5 min-h-[44px] text-sm bg-[var(--surface)] border border-[var(--border)] rounded-xl text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
+              />
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto">
+              <TouchSelect
+                options={SORT_OPTIONS}
+                value={sortBy}
+                onChange={setSortBy}
+                ariaLabel="Sort slip box notes"
+                align="right"
+                className="flex-1 sm:flex-initial"
+                triggerClassName="inline-flex items-center justify-between gap-2.5 w-full sm:w-auto min-h-[44px] pl-4 pr-3 rounded-xl text-sm font-medium bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface-muted)]/60 transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
+              />
+
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenCapture(
+                    filter === 'fleeting' || filter === 'literature' || filter === 'permanent'
+                      ? filter
+                      : 'fleeting'
+                  )
+                }
+                className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] text-sm font-medium theme-cta rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <IconPlus className="w-4 h-4" stroke={1.75} aria-hidden="true" />
+                <span>New</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Sortable Stacked Tactile Cards */}
+          <div className="min-h-[320px] pt-1 pb-2">
+            {drawerCards.length === 0 ? (
+              <div className="py-16 px-4 text-center">
+                <p className="text-sm font-medium text-[var(--text-primary)]">
+                  No slips in this tray
+                </p>
+                <p className="text-sm text-[var(--text-secondary)] mt-1">
+                  {filter === 'archived'
+                    ? 'Archived fleeting notes appear here after distillation.'
+                    : 'Capture a new slip or switch tabs to browse other notes.'}
+                </p>
+              </div>
+            ) : (
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext
+                  items={drawerCards.map((c) => c.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="slip-catalog-stack flex flex-col">
+                    {drawerCards.map((card, idx) => {
+                      const isSelected = editorSheetOpen && activeNote?.id === card.id;
+                      const incomingCount = getBacklinks(card.id, notes).length;
+                      const totalConnections = card.links.length + incomingCount;
+
+                      return (
+                        <SortableSlipRow
+                          key={card.id}
+                          card={card}
+                          idx={idx}
+                          isLast={idx === drawerCards.length - 1}
+                          isSelected={isSelected}
+                          totalConnections={totalConnections}
+                          canDrag={canDrag}
+                          onOpenCard={handleOpenCard}
+                        />
+                      );
+                    })}
+                  </div>
+                </SortableContext>
+              </DndContext>
+            )}
+          </div>
+
+          {/* Quiet Drawer Footer */}
+          <div className="mt-3 pt-2.5 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--text-secondary)] px-1">
+            <span>
+              {canDrag
+                ? 'Drag handle to reorder · Tap card to open'
+                : sortBy !== 'custom'
+                ? `Sorted by ${activeSortLabel} · Tap card to open`
+                : 'Tap card to open'}
+            </span>
+            <span className="font-mono tabular-nums">
+              {drawerCards.length} {drawerCards.length === 1 ? 'card' : 'cards'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {editorSheetPortal}
+    </section>
+  );
+};

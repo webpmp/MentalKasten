@@ -1,0 +1,312 @@
+import React, { useMemo } from 'react';
+import {
+  formatShortDate,
+  getBacklinks,
+  NOTE_TYPE_META,
+  RELATIONSHIP_META,
+} from '../lib/zettel';
+import { Note, NoteType, PrintOptions } from '../types/note';
+import { MarkdownView } from './MarkdownView';
+
+interface PrintCardItemProps {
+  note: Note;
+  allNotes: Note[];
+  notesMap: Map<string, Note>;
+  options: PrintOptions;
+  isPreview?: boolean;
+}
+
+const PRINT_TYPE_BADGE_CLASS: Record<NoteType, string> = {
+  permanent: 'print-badge-permanent',
+  literature: 'print-badge-literature',
+  fleeting: 'print-badge-fleeting',
+};
+
+export const PrintCardItem: React.FC<PrintCardItemProps> = ({
+  note,
+  allNotes,
+  notesMap,
+  options,
+  isPreview = false,
+}) => {
+  const backlinks = useMemo(
+    () => (options.showLinks ? getBacklinks(note.id, allNotes) : []),
+    [note.id, allNotes, options.showLinks]
+  );
+
+  const isSingleCard = options.format !== 'sheet-4up';
+  const isLandscape = options.orientation === 'landscape';
+  const cropClass = options.showCropMarks ? 'with-crop-marks' : '';
+
+  const previewBorder = options.showCropMarks
+    ? 'border border-dashed border-[#52525B]'
+    : 'border border-black';
+
+  const cardAspectClass =
+    options.format === 'card-3x5'
+      ? isLandscape
+        ? 'aspect-[5/3]'
+        : 'aspect-[3/5]'
+      : options.format === 'card-4x6'
+      ? isLandscape
+        ? 'aspect-[3/2]'
+        : 'aspect-[2/3]'
+      : isLandscape
+      ? 'aspect-[3/2]'
+      : 'aspect-[3/4]';
+
+  const orientationPrintClass = isLandscape ? 'is-landscape' : 'is-portrait';
+  const formatPrintClass =
+    options.format === 'card-3x5'
+      ? 'is-3x5'
+      : options.format === 'card-4x6'
+      ? 'is-4x6'
+      : 'is-4up';
+  const badgeClass = PRINT_TYPE_BADGE_CLASS[note.type];
+
+  const cardInner = (
+    <>
+      {/* Top Header + Body */}
+      <div
+        className={`${
+          isPreview && !isSingleCard ? 'space-y-1' : 'space-y-2'
+        } min-h-0 flex-1 overflow-hidden`}
+      >
+        {/* Card ID, Monochrome Type Badge, Date Header */}
+        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-black">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span
+              className={`font-mono font-bold text-black tabular-nums truncate ${
+                isPreview
+                  ? isSingleCard
+                    ? 'text-[10.5px]'
+                    : 'text-[9.5px]'
+                  : 'text-[10.5pt]'
+              }`}
+            >
+              {note.id}
+            </span>
+            <span
+              className={`uppercase tracking-wider font-semibold rounded-full leading-none shrink-0 ${badgeClass} ${
+                isPreview
+                  ? isSingleCard
+                    ? 'text-[8px] px-1.5 py-[2.5px]'
+                    : 'text-[7px] px-1.5 py-[2px]'
+                  : 'text-[7.5pt] px-2 py-[2.5pt]'
+              }`}
+            >
+              {NOTE_TYPE_META[note.type].label}
+            </span>
+          </div>
+          <span
+            className={`font-mono text-[#27272A] tabular-nums shrink-0 ${
+              isPreview
+                ? isSingleCard
+                  ? 'text-[9px]'
+                  : 'text-[8px]'
+                : 'text-[8pt]'
+            }`}
+          >
+            {formatShortDate(note.updatedAt)}
+          </span>
+        </div>
+
+        {/* Title */}
+        <h3
+          className={`font-serif font-semibold text-black leading-snug ${
+            isPreview
+              ? isSingleCard
+                ? 'text-[13px]'
+                : 'text-[10.5px] line-clamp-2'
+              : 'text-[12pt]'
+          }`}
+        >
+          {note.title}
+        </h3>
+
+        {/* Optional Source Citation */}
+        {options.showSource && note.source && (
+          <p
+            className={`font-mono text-[#27272A] leading-snug truncate ${
+              isPreview
+                ? isSingleCard
+                  ? 'text-[9px]'
+                  : 'text-[8px]'
+                : 'text-[8.5pt]'
+            }`}
+          >
+            Source: {note.source}
+          </p>
+        )}
+
+        {/* Rendered Markdown Prose — strict high-contrast monochrome overrides */}
+        <div
+          className={
+            isPreview
+              ? isSingleCard
+                ? 'text-[10px] leading-relaxed text-black [&_*]:!text-[10px] [&_*]:!leading-relaxed [&_*]:!text-black [&_h2]:!text-[11px] [&_h3]:!text-[10.5px] [&_p]:!my-1 [&_ul]:!my-1 [&_ol]:!my-1 [&_blockquote]:!my-1 [&_blockquote]:!py-1 [&_blockquote]:!bg-white [&_blockquote]:!border-black [&_code]:!bg-white [&_code]:!border [&_code]:!border-[#52525B] [&_button]:!bg-transparent [&_button]:!border-0 [&_button]:!px-0 [&_button]:!text-black [&_button]:!font-semibold'
+                : 'text-[8.5px] leading-snug text-black [&_*]:!text-[8.5px] [&_*]:!leading-snug [&_*]:!text-black [&_h2]:!text-[9.5px] [&_h3]:!text-[9px] [&_p]:!my-0.5 [&_ul]:!my-0.5 [&_ol]:!my-0.5 [&_blockquote]:!my-0.5 [&_blockquote]:!py-0.5 [&_blockquote]:!bg-white [&_blockquote]:!border-black [&_code]:!bg-white [&_code]:!border [&_code]:!border-[#52525B] [&_button]:!bg-transparent [&_button]:!border-0 [&_button]:!px-0 [&_button]:!text-black [&_button]:!font-semibold'
+              : 'text-[10pt] leading-[1.48] text-black [&_*]:!text-[10pt] [&_*]:!leading-[1.48] [&_*]:!text-black [&_h2]:!text-[11pt] [&_h3]:!text-[10.5pt] [&_p]:!my-1.5 [&_ul]:!my-1.5 [&_ol]:!my-1.5 [&_blockquote]:!my-1.5 [&_blockquote]:!py-1 [&_blockquote]:!bg-white [&_blockquote]:!border-black [&_code]:!bg-white [&_code]:!border [&_code]:!border-[#52525B] [&_button]:!bg-transparent [&_button]:!border-0 [&_button]:!px-0 [&_button]:!text-black [&_button]:!font-semibold'
+          }
+        >
+          <MarkdownView
+            content={note.content}
+            notesMap={notesMap}
+            sketches={note.sketches}
+          />
+        </div>
+
+        {/* Optional Handwritten Sketch Attachments */}
+        {options.showAttachment &&
+          (note.attachment || (note.sketches && note.sketches.length > 0)) && (
+            <div className="pt-1 flex flex-wrap gap-1.5">
+              {note.attachment && (
+                <img
+                  src={note.attachment}
+                  alt={`Handwritten sketch for ${note.id}`}
+                  className={`w-auto object-contain border border-[#52525B] bg-white ${
+                    isPreview ? (isSingleCard ? 'max-h-16' : 'max-h-10') : 'max-h-[1.35in]'
+                  }`}
+                />
+              )}
+              {note.sketches?.map((sketch, idx) => (
+                <img
+                  key={sketch.id}
+                  src={sketch.dataUrl}
+                  alt={`Sketch ${idx + 1} for ${note.id}`}
+                  className={`w-auto object-contain border border-[#52525B] bg-white p-0.5 ${
+                    isPreview ? (isSingleCard ? 'max-h-16' : 'max-h-10') : 'max-h-[1.35in]'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+      </div>
+
+      {/* Compact Footer: Tags & Outgoing/Incoming Connections */}
+      {((options.showTags && note.tags.length > 0) ||
+        (options.showLinks && (note.links.length > 0 || backlinks.length > 0))) && (
+        <div
+          className={`mt-1.5 pt-1 border-t border-black space-y-0.5 text-[#27272A] shrink-0 ${
+            isPreview
+              ? isSingleCard
+                ? 'text-[8.5px]'
+                : 'text-[7.5px]'
+              : 'text-[8pt]'
+          }`}
+        >
+          {options.showTags && note.tags.length > 0 && (
+            <div className="font-mono text-[#27272A] truncate">
+              {note.tags.map((t) => `#${t}`).join('  ')}
+            </div>
+          )}
+
+          {options.showLinks && (note.links.length > 0 || backlinks.length > 0) && (
+            <div className="flex flex-wrap gap-x-2 gap-y-0.5 leading-snug max-h-7 overflow-hidden">
+              {note.links.map((link) => {
+                const rel = RELATIONSHIP_META[link.relationship];
+                return (
+                  <span
+                    key={`out-${link.targetId}-${link.relationship}`}
+                    className="font-mono text-black font-medium"
+                  >
+                    {rel.symbol} {rel.label} · {link.targetId}
+                  </span>
+                );
+              })}
+              {backlinks.map(({ sourceNote, relationship }) => {
+                const rel = RELATIONSHIP_META[relationship];
+                return (
+                  <span
+                    key={`in-${sourceNote.id}-${relationship}`}
+                    className="font-mono text-[#27272A]"
+                  >
+                    ← {rel.inverseLabel} · {sourceNote.id}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+
+  if (isPreview) {
+    return (
+      <article
+        className={`relative bg-white text-black ${previewBorder} ${cardAspectClass} w-full overflow-hidden rounded-none`}
+      >
+        <div className="absolute inset-0 p-3.5 sm:p-4 flex flex-col justify-between overflow-hidden">
+          {cardInner}
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      className={`print-index-card ${
+        isSingleCard ? 'print-index-card-single' : 'print-index-card-4up'
+      } ${orientationPrintClass} ${formatPrintClass} ${cardAspectClass} ${cropClass}`}
+    >
+      {cardInner}
+    </article>
+  );
+};
+
+interface PrintSheetPortalProps {
+  notesToPrint: Note[];
+  allNotes: Note[];
+  options: PrintOptions;
+}
+
+/**
+ * Hidden on screen, rendered cleanly on paper / Save-as-PDF via @media print.
+ * Injects the exact @page dimensions matching the selected card/sheet format.
+ */
+export const PrintSheetPortal: React.FC<PrintSheetPortalProps> = ({
+  notesToPrint,
+  allNotes,
+  options,
+}) => {
+  const notesMap = useMemo(
+    () => new Map(allNotes.map((n) => [n.id, n])),
+    [allNotes]
+  );
+
+  const isLandscape = options.orientation === 'landscape';
+  const pageCss =
+    options.format === 'card-4x6'
+      ? isLandscape
+        ? '@page { size: 6in 4in; margin: 0.2in; }'
+        : '@page { size: 4in 6in; margin: 0.2in; }'
+      : options.format === 'card-3x5'
+      ? isLandscape
+        ? '@page { size: 5in 3in; margin: 0.16in; }'
+        : '@page { size: 3in 5in; margin: 0.16in; }'
+      : isLandscape
+      ? '@page { size: landscape; margin: 0.4in; }'
+      : '@page { size: portrait; margin: 0.4in; }';
+
+  return (
+    <div className="print-only-portal" aria-hidden="true">
+      <style>{pageCss}</style>
+      <div
+        className={
+          options.format === 'sheet-4up' ? 'print-sheet-4up' : 'print-single-stack'
+        }
+      >
+        {notesToPrint.map((note) => (
+          <PrintCardItem
+            key={note.id}
+            note={note}
+            allNotes={allNotes}
+            notesMap={notesMap}
+            options={options}
+          />
+        ))}
+      </div>
+    </div>
+  );
+};
