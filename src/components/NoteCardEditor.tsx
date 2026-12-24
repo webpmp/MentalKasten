@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   IconAlertTriangle,
   IconArchive,
@@ -1305,8 +1306,11 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
             onClick={() => setConnectionsModalOpen(true)}
             aria-haspopup="dialog"
             aria-label="Connections"
-            className="flex-1 flex items-center justify-end gap-2.5 min-h-[44px] text-xs font-mono tabular-nums text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+            className="group flex-1 flex items-center justify-end gap-1.5 min-h-[44px] text-xs font-mono tabular-nums text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
           >
+            <span className="w-8 h-8 min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-colors shrink-0">
+              <IconLink className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
+            </span>
             {note.links.length > 0 && (
               <span
                 className="inline-flex items-center gap-1"
@@ -1331,57 +1335,6 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               >
                 <IconArrowDownLeft className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
                 <span>{backlinks.length}</span>
-              </span>
-            )}
-            {hasDirCounts && hasRelCounts && (
-              <span className="w-px h-3.5 bg-[var(--border)]" aria-hidden="true" />
-            )}
-            {relationshipCounts.structure > 0 && (
-              <span
-                className="inline-flex items-center gap-1"
-                title={`${relationshipCounts.structure} structure`}
-                aria-label={`${relationshipCounts.structure} structure ${
-                  relationshipCounts.structure === 1 ? 'connection' : 'connections'
-                }`}
-              >
-                <IconStack2 className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
-                <span>{relationshipCounts.structure}</span>
-              </span>
-            )}
-            {relationshipCounts.related > 0 && (
-              <span
-                className="inline-flex items-center gap-1"
-                title={`${relationshipCounts.related} related`}
-                aria-label={`${relationshipCounts.related} related ${
-                  relationshipCounts.related === 1 ? 'connection' : 'connections'
-                }`}
-              >
-                <IconLink className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
-                <span>{relationshipCounts.related}</span>
-              </span>
-            )}
-            {relationshipCounts.supports > 0 && (
-              <span
-                className="inline-flex items-center gap-1"
-                title={`${relationshipCounts.supports} supports`}
-                aria-label={`${relationshipCounts.supports} supporting ${
-                  relationshipCounts.supports === 1 ? 'connection' : 'connections'
-                }`}
-              >
-                <IconCircleCheck className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
-                <span>{relationshipCounts.supports}</span>
-              </span>
-            )}
-            {relationshipCounts.disagrees > 0 && (
-              <span
-                className="inline-flex items-center gap-1"
-                title={`${relationshipCounts.disagrees} disagrees`}
-                aria-label={`${relationshipCounts.disagrees} disagreeing ${
-                  relationshipCounts.disagrees === 1 ? 'connection' : 'connections'
-                }`}
-              >
-                <IconAlertTriangle className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
-                <span>{relationshipCounts.disagrees}</span>
               </span>
             )}
             <IconChevronRight
@@ -1618,86 +1571,91 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
           </div>
         )}
       </div>
-      {/* Dedicated Tags Modal */}
-      {tagsModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Manage tags"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
-          onClick={() => setTagsModalOpen(false)}
-        >
+      {/* Dedicated Tags Modal (portaled to escape 3D Rolodex transform context) */}
+      {tagsModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Manage tags"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
+            onClick={() => setTagsModalOpen(false)}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]/70">
-              <h3 className="text-base font-semibold text-[var(--text-primary)]">Tags</h3>
-              <button
-                type="button"
-                onClick={() => setTagsModalOpen(false)}
-                aria-label="Close tags modal"
-                className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] cursor-pointer"
-              >
-                <IconX className="w-5 h-5" stroke={1.75} />
-              </button>
-            </div>
-            <div className="p-5 space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
-                {note.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1.5 pl-3.5 pr-1.5 min-h-[40px] rounded-full bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-primary)] text-sm font-medium"
-                  >
-                    <span>#{tag}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveTag(tag)}
-                      className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)] cursor-pointer"
-                      aria-label={`Remove tag ${tag}`}
+            <div
+              className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]/70">
+                <h3 className="text-base font-semibold text-[var(--text-primary)]">Tags</h3>
+                <button
+                  type="button"
+                  onClick={() => setTagsModalOpen(false)}
+                  aria-label="Close tags modal"
+                  className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] cursor-pointer"
+                >
+                  <IconX className="w-5 h-5" stroke={1.75} />
+                </button>
+              </div>
+              <div className="p-5 space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {note.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1.5 pl-3.5 pr-1.5 min-h-[40px] rounded-full bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-primary)] text-sm font-medium"
                     >
-                      <IconX className="w-3.5 h-3.5" stroke={1.75} />
+                      <span>#{tag}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTag(tag)}
+                        className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)] cursor-pointer"
+                        aria-label={`Remove tag ${tag}`}
+                      >
+                        <IconX className="w-3.5 h-3.5" stroke={1.75} />
+                      </button>
+                    </span>
+                  ))}
+                  {note.tags.length === 0 && (
+                    <p className="text-sm text-[var(--text-muted)]">No tags yet.</p>
+                  )}
+                </div>
+                {note.tags.length < 3 ? (
+                  <form onSubmit={handleAddTag} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={tagDraft}
+                      onChange={(e) => setTagDraft(e.target.value)}
+                      placeholder="Add a tag..."
+                      autoFocus
+                      className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
+                    />
+                    <button
+                      type="submit"
+                      className="px-4 min-h-[44px] rounded-xl text-sm font-medium theme-cta cursor-pointer"
+                    >
+                      Add
                     </button>
-                  </span>
-                ))}
-                {note.tags.length === 0 && (
-                  <p className="text-sm text-[var(--text-muted)]">No tags yet.</p>
+                  </form>
+                ) : (
+                  <p className="text-xs text-[var(--text-muted)]">Max 3 tags per note</p>
                 )}
               </div>
-              {note.tags.length < 3 ? (
-                <form onSubmit={handleAddTag} className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={tagDraft}
-                    onChange={(e) => setTagDraft(e.target.value)}
-                    placeholder="Add a tag..."
-                    autoFocus
-                    className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
-                  />
-                  <button
-                    type="submit"
-                    className="px-4 min-h-[44px] rounded-xl text-sm font-medium theme-cta cursor-pointer"
-                  >
-                    Add
-                  </button>
-                </form>
-              ) : (
-                <p className="text-xs text-[var(--text-muted)]">Max 3 tags per note</p>
-              )}
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
-      {/* Dedicated Connections Modal */}
-      {connectionsModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Connections"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
-          onClick={() => setConnectionsModalOpen(false)}
-        >
+      {/* Dedicated Connections Modal (portaled to escape 3D Rolodex transform context) */}
+      {connectionsModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Connections"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
+            onClick={() => setConnectionsModalOpen(false)}
+          >
           <div
             className="w-full max-w-lg max-h-[80dvh] flex flex-col rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
@@ -1839,8 +1797,9 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               )}
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+        document.body
+        )}
 
       <NoteLinkPickerSheet
         isOpen={linkSheetOpen}

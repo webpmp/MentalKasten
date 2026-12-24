@@ -1,11 +1,12 @@
 import React, { useMemo } from 'react';
 import {
-  formatShortDate,
-  getBacklinks,
-  NOTE_TYPE_META,
-  RELATIONSHIP_META,
-} from '../lib/zettel';
-import { Note, NoteType, PrintOptions } from '../types/note';
+  IconAlertTriangle,
+  IconCircleCheck,
+  IconLink,
+  IconStack2,
+} from '@tabler/icons-react';
+import { getBacklinks } from '../lib/zettel';
+import { LinkRelationship, Note, PrintOptions } from '../types/note';
 import { MarkdownView } from './MarkdownView';
 
 interface PrintCardItemProps {
@@ -16,11 +17,38 @@ interface PrintCardItemProps {
   isPreview?: boolean;
 }
 
-const PRINT_TYPE_BADGE_CLASS: Record<NoteType, string> = {
-  permanent: 'print-badge-permanent',
-  literature: 'print-badge-literature',
-  fleeting: 'print-badge-fleeting',
+const PRINT_REL_ICON: Record<
+  LinkRelationship,
+  React.ComponentType<{
+    className?: string;
+    style?: React.CSSProperties;
+    stroke?: number;
+  }>
+> = {
+  structure: IconStack2,
+  related: IconLink,
+  supports: IconCircleCheck,
+  disagrees: IconAlertTriangle,
 };
+
+function formatContentForPrint(content: string, notesMap: Map<string, Note>): string {
+  if (!content) return '';
+  return content.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, rawTarget, rawAlias) => {
+    const target = String(rawTarget ?? '').trim();
+    const alias = rawAlias ? String(rawAlias).trim() : '';
+    const byId = notesMap.get(target);
+    if (byId) {
+      return `${alias || byId.title || target} (${byId.id})`;
+    }
+    const lower = target.toLowerCase();
+    for (const n of notesMap.values()) {
+      if ((n.title ?? '').toLowerCase() === lower) {
+        return `${alias || n.title} (${n.id})`;
+      }
+    }
+    return alias || target;
+  });
+}
 
 export const PrintCardItem: React.FC<PrintCardItemProps> = ({
   note,
@@ -34,13 +62,59 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
     [note.id, allNotes, options.showLinks]
   );
 
+  const isStructureNote = useMemo(() => {
+    const hasTitleMarker = /\(structure note\)/i.test(note.title ?? '');
+    const hasStructureTag = (note.tags ?? []).some((t) => t.toLowerCase() === 'structure');
+    const hasStructureLink = note.links.some((l) => l.relationship === 'structure');
+    return hasTitleMarker || hasStructureTag || hasStructureLink;
+  }, [note.title, note.tags, note.links]);
+
+  const printedTitle = useMemo(
+    () => (note.title ?? '').replace(/\s*\(Structure Note\)\s*/gi, '').trim() || note.title,
+    [note.title]
+  );
+
+  const printedContent = useMemo(
+    () => formatContentForPrint(note.content, notesMap),
+    [note.content, notesMap]
+  );
+
+  const groupedLinks = useMemo(() => {
+    const map: Record<LinkRelationship, string[]> = {
+      structure: [],
+      related: [],
+      supports: [],
+      disagrees: [],
+    };
+    const seen = new Set<string>();
+    for (const l of note.links) {
+      const key = `${l.relationship}:${l.targetId}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        map[l.relationship].push(l.targetId);
+      }
+    }
+    for (const b of backlinks) {
+      const key = `${b.relationship}:${b.sourceNote.id}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        map[b.relationship].push(b.sourceNote.id);
+      }
+    }
+    return map;
+  }, [note.links, backlinks]);
+
   const isSingleCard = options.format !== 'sheet-4up';
   const isLandscape = options.orientation === 'landscape';
   const cropClass = options.showCropMarks ? 'with-crop-marks' : '';
 
-  const previewBorder = options.showCropMarks
-    ? 'border border-dashed border-[#52525B]'
-    : 'border border-black';
+  const previewBorder = isSingleCard
+    ? 'border-0 shadow-sm'
+    : options.showCropMarks
+    ? 'border border-dashed border-[#666]'
+    : 'border border-[#e5e5e5]';
+
+  const is3x5 = options.format === 'card-3x5';
 
   const cardAspectClass =
     options.format === 'card-3x5'
@@ -62,7 +136,6 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
       : options.format === 'card-4x6'
       ? 'is-4x6'
       : 'is-4up';
-  const badgeClass = PRINT_TYPE_BADGE_CLASS[note.type];
 
   const cardInner = (
     <>
@@ -70,50 +143,33 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
       <div
         className={`${
           isPreview && !isSingleCard ? 'space-y-1' : 'space-y-2'
-        } min-h-0 flex-1 overflow-hidden`}
+        } flex-1 min-h-0 pb-3 overflow-hidden`}
       >
-        {/* Card ID, Monochrome Type Badge, Date Header */}
-        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-black">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span
-              className={`font-mono font-bold text-black tabular-nums truncate ${
-                isPreview
-                  ? isSingleCard
-                    ? 'text-[10.5px]'
-                    : 'text-[9.5px]'
-                  : 'text-[10.5pt]'
-              }`}
-            >
-              {note.id}
-            </span>
-            <span
-              className={`uppercase tracking-wider font-semibold rounded-full leading-none shrink-0 ${badgeClass} ${
-                isPreview
-                  ? isSingleCard
-                    ? 'text-[8px] px-1.5 py-[2.5px]'
-                    : 'text-[7px] px-1.5 py-[2px]'
-                  : 'text-[7.5pt] px-2 py-[2.5pt]'
-              }`}
-            >
-              {NOTE_TYPE_META[note.type].label}
-            </span>
-          </div>
+        {/* Minimal Print Header: ID left, optional Structure icon right */}
+        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#111]">
           <span
-            className={`font-mono text-[#27272A] tabular-nums shrink-0 ${
+            className={`font-mono font-bold text-[#111] tabular-nums truncate ${
               isPreview
                 ? isSingleCard
-                  ? 'text-[9px]'
-                  : 'text-[8px]'
-                : 'text-[8pt]'
+                  ? 'text-[10.5px]'
+                  : 'text-[9.5px]'
+                : 'text-[10.5pt]'
             }`}
           >
-            {formatShortDate(note.updatedAt)}
+            {note.id}
           </span>
+          {isStructureNote && (
+            <IconStack2
+              className="w-[15px] h-[15px] text-[#222] shrink-0"
+              stroke={1.75}
+              aria-hidden="true"
+            />
+          )}
         </div>
 
         {/* Title */}
         <h3
-          className={`font-serif font-semibold text-black leading-snug ${
+          className={`font-serif font-semibold text-[#111] leading-snug ${
             isPreview
               ? isSingleCard
                 ? 'text-[13px]'
@@ -121,13 +177,13 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
               : 'text-[12pt]'
           }`}
         >
-          {note.title}
+          {printedTitle}
         </h3>
 
         {/* Optional Source Citation */}
         {options.showSource && note.source && (
           <p
-            className={`font-mono text-[#27272A] leading-snug truncate ${
+            className={`font-mono text-[#222] leading-snug truncate ${
               isPreview
                 ? isSingleCard
                   ? 'text-[9px]'
@@ -143,25 +199,24 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
         <div
           className={
             isPreview
-              ? isSingleCard
-                ? 'text-[10px] leading-relaxed text-black [&_*]:!text-[10px] [&_*]:!leading-relaxed [&_*]:!text-black [&_h2]:!text-[11px] [&_h3]:!text-[10.5px] [&_p]:!my-1 [&_ul]:!my-1 [&_ol]:!my-1 [&_blockquote]:!my-1 [&_blockquote]:!py-1 [&_blockquote]:!bg-white [&_blockquote]:!border-black [&_code]:!bg-white [&_code]:!border [&_code]:!border-[#52525B] [&_button]:!bg-transparent [&_button]:!border-0 [&_button]:!px-0 [&_button]:!text-black [&_button]:!font-semibold'
-                : 'text-[8.5px] leading-snug text-black [&_*]:!text-[8.5px] [&_*]:!leading-snug [&_*]:!text-black [&_h2]:!text-[9.5px] [&_h3]:!text-[9px] [&_p]:!my-0.5 [&_ul]:!my-0.5 [&_ol]:!my-0.5 [&_blockquote]:!my-0.5 [&_blockquote]:!py-0.5 [&_blockquote]:!bg-white [&_blockquote]:!border-black [&_code]:!bg-white [&_code]:!border [&_code]:!border-[#52525B] [&_button]:!bg-transparent [&_button]:!border-0 [&_button]:!px-0 [&_button]:!text-black [&_button]:!font-semibold'
-              : 'text-[10pt] leading-[1.48] text-black [&_*]:!text-[10pt] [&_*]:!leading-[1.48] [&_*]:!text-black [&_h2]:!text-[11pt] [&_h3]:!text-[10.5pt] [&_p]:!my-1.5 [&_ul]:!my-1.5 [&_ol]:!my-1.5 [&_blockquote]:!my-1.5 [&_blockquote]:!py-1 [&_blockquote]:!bg-white [&_blockquote]:!border-black [&_code]:!bg-white [&_code]:!border [&_code]:!border-[#52525B] [&_button]:!bg-transparent [&_button]:!border-0 [&_button]:!px-0 [&_button]:!text-black [&_button]:!font-semibold'
+              ? is3x5 || !isSingleCard
+                ? 'text-[9.5px] leading-[1.32] text-[#111] [&_*]:!text-[9.5px] [&_*]:!leading-[1.32] [&_*]:!text-[#111] [&_h2]:!text-[10.5px] [&_h3]:!text-[10px] [&_p]:!my-0.5 [&_ul]:!my-0.5 [&_ol]:!my-0.5 [&_li]:!my-0.5 [&_blockquote]:!my-0.5 [&_blockquote]:!py-0.5 [&_blockquote]:!bg-white [&_blockquote]:!border-[#111] [&_code]:!bg-white [&_code]:!border [&_code]:!border-[#222] [&_a]:!no-underline [&_button]:!bg-transparent [&_button]:!border-0 [&_button]:!px-0 [&_button]:!no-underline [&_button]:!text-[#111] [&_button]:!font-semibold'
+                : 'text-[10px] leading-[1.35] text-[#111] [&_*]:!text-[10px] [&_*]:!leading-[1.35] [&_*]:!text-[#111] [&_h2]:!text-[11px] [&_h3]:!text-[10.5px] [&_p]:!my-1 [&_ul]:!my-1 [&_ol]:!my-1 [&_li]:!my-0.5 [&_blockquote]:!my-1 [&_blockquote]:!py-1 [&_blockquote]:!bg-white [&_blockquote]:!border-[#111] [&_code]:!bg-white [&_code]:!border [&_code]:!border-[#222] [&_a]:!no-underline [&_button]:!bg-transparent [&_button]:!border-0 [&_button]:!px-0 [&_button]:!no-underline [&_button]:!text-[#111] [&_button]:!font-semibold'
+              : 'text-[10pt] leading-[1.48] text-[#111] [&_*]:!text-[10pt] [&_*]:!leading-[1.48] [&_*]:!text-[#111] [&_h2]:!text-[11pt] [&_h3]:!text-[10.5pt] [&_p]:!my-1.5 [&_ul]:!my-1.5 [&_ol]:!my-1.5 [&_blockquote]:!my-1.5 [&_blockquote]:!py-1 [&_blockquote]:!bg-white [&_blockquote]:!border-[#111] [&_code]:!bg-white [&_code]:!border [&_code]:!border-[#222] [&_a]:!no-underline [&_button]:!bg-transparent [&_button]:!border-0 [&_button]:!px-0 [&_button]:!no-underline [&_button]:!text-[#111] [&_button]:!font-semibold'
           }
         >
           <MarkdownView
-            content={note.content}
+            content={printedContent}
             notesMap={notesMap}
             sketches={note.sketches}
           />
         </div>
-
       </div>
 
       {/* Print-only cross-reference for companion sketch card(s) */}
       {options.showAttachment && note.sketches && note.sketches.length > 0 && (
         <div
-          className={`mt-1 pt-0.5 font-mono text-[#27272A] shrink-0 ${
+          className={`mt-1 pt-0.5 font-mono text-[#222] shrink-0 ${
             isPreview
               ? isSingleCard
                 ? 'text-[8.5px]'
@@ -175,49 +230,33 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
         </div>
       )}
 
-      {/* Compact Footer: Tags & Outgoing/Incoming Connections */}
-      {((options.showTags && note.tags.length > 0) ||
-        (options.showLinks && (note.links.length > 0 || backlinks.length > 0))) && (
+      {/* Compact Footer: Grouped Tabler icons + comma-separated IDs (no hashtags) */}
+      {options.showLinks && (note.links.length > 0 || backlinks.length > 0) && (
         <div
-          className={`mt-1.5 pt-1 border-t border-black space-y-0.5 text-[#27272A] shrink-0 ${
+          className={`shrink-0 static mt-auto pt-2 border-t border-[#111] flex flex-wrap items-center gap-x-4 gap-y-1 text-[#222] ${
             isPreview
               ? isSingleCard
-                ? 'text-[8.5px]'
-                : 'text-[7.5px]'
-              : 'text-[8pt]'
+                ? 'text-[10px]'
+                : 'text-[8.5px]'
+              : 'text-[8.5pt]'
           }`}
         >
-          {options.showTags && note.tags.length > 0 && (
-            <div className="font-mono text-[#27272A] truncate">
-              {note.tags.map((t) => `#${t}`).join('  ')}
-            </div>
-          )}
-
-          {options.showLinks && (note.links.length > 0 || backlinks.length > 0) && (
-            <div className="flex flex-wrap gap-x-2 gap-y-0.5 leading-snug max-h-7 overflow-hidden">
-              {note.links.map((link) => {
-                const rel = RELATIONSHIP_META[link.relationship];
-                return (
-                  <span
-                    key={`out-${link.targetId}-${link.relationship}`}
-                    className="font-mono text-black font-medium"
-                  >
-                    {rel.symbol} {rel.label} · {link.targetId}
-                  </span>
-                );
-              })}
-              {backlinks.map(({ sourceNote, relationship }) => {
-                const rel = RELATIONSHIP_META[relationship];
-                return (
-                  <span
-                    key={`in-${sourceNote.id}-${relationship}`}
-                    className="font-mono text-[#27272A]"
-                  >
-                    ← {rel.inverseLabel} · {sourceNote.id}
-                  </span>
-                );
-              })}
-            </div>
+          {(['structure', 'related', 'supports', 'disagrees'] as LinkRelationship[]).map(
+            (rel) => {
+              const ids = groupedLinks[rel];
+              if (ids.length === 0) return null;
+              const Icon = PRINT_REL_ICON[rel];
+              return (
+                <span key={rel} className="inline-flex items-center gap-1.5 font-mono text-[#111]">
+                  <Icon
+                    className="w-[13.5px] h-[13.5px] text-[#222] shrink-0"
+                    stroke={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>{ids.join(', ')}</span>
+                </span>
+              );
+            }
           )}
         </div>
       )}
@@ -227,9 +266,25 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
   if (isPreview) {
     return (
       <article
-        className={`relative bg-white text-black ${previewBorder} ${cardAspectClass} w-full overflow-hidden rounded-none`}
+        className={`relative bg-white text-black ${previewBorder} ${
+          isSingleCard ? `${cardAspectClass} w-full` : 'h-full min-h-0 w-full'
+        } ${
+          is3x5
+            ? isLandscape
+              ? 'max-w-[500px]'
+              : 'max-w-[300px]'
+            : isSingleCard
+            ? isLandscape
+              ? 'max-w-[600px]'
+              : 'max-w-[400px]'
+            : ''
+        } overflow-hidden rounded-none`}
       >
-        <div className="absolute inset-0 p-3.5 sm:p-4 flex flex-col justify-between overflow-hidden">
+        <div
+          className={`absolute inset-0 flex flex-col justify-between overflow-hidden ${
+            is3x5 ? 'px-3.5 py-3' : !isSingleCard ? 'p-2.5' : 'p-3.5 sm:p-4'
+          }`}
+        >
           {cardInner}
         </div>
       </article>
@@ -240,7 +295,9 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
     <article
       className={`print-index-card ${
         isSingleCard ? 'print-index-card-single' : 'print-index-card-4up'
-      } ${orientationPrintClass} ${formatPrintClass} ${cardAspectClass} ${cropClass}`}
+      } ${orientationPrintClass} ${formatPrintClass} ${cardAspectClass} ${cropClass} ${
+        !isSingleCard && !options.showCropMarks ? '!border-0' : ''
+      }`}
     >
       {cardInner}
     </article>
@@ -278,15 +335,17 @@ export const PrintSheetPortal: React.FC<PrintSheetPortalProps> = ({
         ? '@page { size: 5in 3in; margin: 0.16in; }'
         : '@page { size: 3in 5in; margin: 0.16in; }'
       : isLandscape
-      ? '@page { size: landscape; margin: 0.4in; }'
-      : '@page { size: portrait; margin: 0.4in; }';
+      ? '@page { size: landscape; margin: 0.5in; }'
+      : '@page { size: portrait; margin: 0.5in; }';
 
   return (
     <div className="print-only-portal" aria-hidden="true">
       <style>{pageCss}</style>
       <div
         className={
-          options.format === 'sheet-4up' ? 'print-sheet-4up' : 'print-single-stack'
+          options.format === 'sheet-4up'
+            ? `print-sheet-4up ${isLandscape ? 'is-landscape' : ''}`
+            : 'print-single-stack'
         }
       >
         {notesToPrint.map((note) => (
@@ -320,7 +379,6 @@ export const PrintSheetPortal: React.FC<PrintSheetPortalProps> = ({
                     ? 'aspect-[3/2]'
                     : 'aspect-[3/4]';
                 const cropClass = options.showCropMarks ? 'with-crop-marks' : '';
-                const badgeClass = PRINT_TYPE_BADGE_CLASS[note.type];
                 return (
                   <article
                     key={`${note.id}-sketch-${sketch.id}`}
@@ -328,19 +386,13 @@ export const PrintSheetPortal: React.FC<PrintSheetPortalProps> = ({
                       isSingleCard ? 'print-index-card-single' : 'print-index-card-4up'
                     } ${orientationPrintClass} ${formatPrintClass} ${cardAspectClass} ${cropClass}`}
                   >
-                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-black shrink-0">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="font-mono font-bold text-black tabular-nums text-[10.5pt]">
-                          {note.id} · S{idx + 1}
-                        </span>
-                        <span
-                          className={`uppercase tracking-wider font-semibold rounded-full leading-none shrink-0 text-[7.5pt] px-2 py-[2.5pt] ${badgeClass}`}
-                        >
-                          {NOTE_TYPE_META[note.type].label}
-                        </span>
-                      </div>
-                      <span className="font-serif text-[9pt] text-[#27272A] truncate max-w-[50%]">
-                        {note.title}
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#111] shrink-0">
+                      <span className="font-mono font-bold text-[#111] tabular-nums text-[10.5pt]">
+                        {note.id} · S{idx + 1}
+                      </span>
+                      <span className="font-serif text-[9pt] text-[#222] truncate max-w-[60%]">
+                        {(note.title ?? '').replace(/\s*\(Structure Note\)\s*/gi, '').trim() ||
+                          note.title}
                       </span>
                     </div>
 
@@ -352,7 +404,7 @@ export const PrintSheetPortal: React.FC<PrintSheetPortalProps> = ({
                       />
                     </div>
 
-                    <div className="mt-1 pt-1 border-t border-black font-mono text-[8pt] text-[#27272A] shrink-0">
+                    <div className="mt-1 pt-1 border-t border-[#111] font-mono text-[8pt] text-[#222] shrink-0">
                       Sketch attachment for Note {note.id}
                     </div>
                   </article>

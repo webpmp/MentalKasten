@@ -393,9 +393,31 @@
 
   .print-sheet-4up {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
     gap: 0.25in;
-    width: 100%;
+    width: 7.5in;
+    max-width: 100%;
+    height: 10in;
+    margin: 0 auto;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    overflow: hidden;
+  }
+
+  .print-sheet-4up.is-landscape {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 1fr;
+    width: 10in;
+    height: 7.5in;
+  }
+
+  .print-sheet-4up > .print-index-card {
+    min-height: 0 !important;
+    height: 100% !important;
+    aspect-ratio: auto !important;
+    padding: 12px 16px !important;
+    overflow: hidden !important;
   }
 
   .print-index-card {

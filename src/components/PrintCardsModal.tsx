@@ -41,8 +41,8 @@ const FORMAT_CHOICES: Array<{
     id: 'sheet-4up',
     label: 'US Letter / A4 Sheet',
     sublabel: {
-      landscape: '4 horizontal cards per page (2×2 cut-out grid)',
-      portrait: '4 portrait cards per page (2×2 cut-out grid)',
+      landscape: '2 horizontal cards per page · Portrait cut-out',
+      portrait: '2 horizontal cards per page · Portrait cut-out',
     },
   },
   {
@@ -50,7 +50,7 @@ const FORMAT_CHOICES: Array<{
     label: '4×6" Index Card',
     sublabel: {
       landscape: '1 card per page · Landscape 6×4 in',
-      portrait: '1 card per page · Portrait 4×6 in',
+      portrait: '1 card per page · Landscape 6×4 in',
     },
   },
   {
@@ -58,7 +58,7 @@ const FORMAT_CHOICES: Array<{
     label: '3×5" Index Card',
     sublabel: {
       landscape: '1 card per page · Landscape 5×3 in',
-      portrait: '1 card per page · Portrait 3×5 in',
+      portrait: '1 card per page · Landscape 5×3 in',
     },
   },
 ];
@@ -94,7 +94,7 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
 
   const previewCards =
     options.format === 'sheet-4up'
-      ? notesToPrint.slice(0, 4)
+      ? notesToPrint.slice(0, 2)
       : notesToPrint.slice(0, 1);
 
   return (
@@ -186,33 +186,6 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
                 Paper &amp; Card Format
               </h3>
 
-              {/* Orientation Segmented Pill Toggle */}
-              <div
-                role="radiogroup"
-                aria-label="Card orientation"
-                className="grid grid-cols-2 p-1 rounded-full bg-[var(--surface-muted)] border border-[var(--border)]"
-              >
-                {ORIENTATION_CHOICES.map((ori) => {
-                  const selected = options.orientation === ori.id;
-                  return (
-                    <button
-                      key={ori.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => onChangeOptions({ orientation: ori.id })}
-                      className={`min-h-[44px] px-4 rounded-full text-sm font-medium transition-all cursor-pointer ${
-                        selected
-                          ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      {ori.label}
-                    </button>
-                  );
-                })}
-              </div>
-
               <div className="grid grid-cols-1 gap-1.5">
                 {FORMAT_CHOICES.map((fmt) => {
                   const selected = options.format === fmt.id;
@@ -220,7 +193,12 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
                     <button
                       key={fmt.id}
                       type="button"
-                      onClick={() => onChangeOptions({ format: fmt.id })}
+                      onClick={() =>
+                        onChangeOptions({
+                          format: fmt.id,
+                          orientation: fmt.id === 'sheet-4up' ? 'portrait' : 'landscape',
+                        })
+                      }
                       className={`w-full text-left px-4 py-2.5 rounded-xl border transition-all cursor-pointer min-h-[52px] ${
                         selected
                           ? 'bg-[var(--surface-muted)] border-[var(--text-primary)] ring-1 ring-[var(--text-primary)]/10'
@@ -248,24 +226,20 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
                 {[
                   {
                     key: 'showLinks' as const,
-                    label: 'Show Links & Backlinks',
-                  },
-                  {
-                    key: 'showTags' as const,
-                    label: 'Show Tags',
-                  },
-                  {
-                    key: 'showSource' as const,
-                    label: 'Show Source Citation',
+                    label: 'Show Tags & Links',
                   },
                   {
                     key: 'showAttachment' as const,
-                    label: 'Show Handwritten Sketch Attachment',
+                    label: 'Show Sketch',
                   },
-                  {
-                    key: 'showCropMarks' as const,
-                    label: 'Include Cut Lines / Crop Marks',
-                  },
+                  ...(options.format === 'sheet-4up'
+                    ? [
+                        {
+                          key: 'showCropMarks' as const,
+                          label: 'Include Cut Lines / Crop Marks',
+                        },
+                      ]
+                    : []),
                 ].map((item) => (
                   <label
                     key={item.key}
@@ -302,7 +276,7 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
               </span>
             </div>
 
-            <div className="flex-1 rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)] p-3 sm:p-5 flex items-center justify-center max-h-[38dvh] lg:max-h-none min-h-[220px] lg:min-h-[340px] overflow-hidden">
+            <div className="flex-1 rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)] p-4 sm:p-6 flex items-start justify-center overflow-y-auto">
               {notesToPrint.length === 0 ? (
                 <p className="text-sm text-[var(--text-secondary)] text-center max-w-xs">
                   No cards match the selected print scope. Choose a different scope on the left.
@@ -315,7 +289,13 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
                       : 'aspect-[8.5/11] max-w-[390px]'
                   }`}
                 >
-                  <div className="grid grid-cols-2 gap-2.5 sm:gap-3 w-full">
+                  <div
+                    className={`w-full bg-white p-4 sm:p-6 grid gap-4 overflow-hidden box-border shadow-xs ${
+                      options.orientation === 'landscape'
+                        ? 'max-w-[880px] aspect-[11/8.5] grid-cols-2 grid-rows-1'
+                        : 'max-w-[680px] aspect-[8.5/11] grid-cols-1 grid-rows-2'
+                    }`}
+                  >
                     {previewCards.map((card) => (
                       <PrintCardItem
                         key={card.id}

@@ -54,7 +54,7 @@ const VIEW_TABS: Array<{ id: ViewMode; label: string }> = [
 const DEFAULT_PRINT_OPTIONS: PrintOptions = {
   scope: 'all',
   format: 'sheet-4up',
-  orientation: 'landscape',
+  orientation: 'portrait',
   showLinks: true,
   showTags: true,
   showSource: true,
