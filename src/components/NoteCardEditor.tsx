@@ -63,6 +63,7 @@ interface NoteCardEditorProps {
   onTogglePrintGuides?: () => void;
   printOptions?: Pick<PrintOptions, 'showTags' | 'showLinks' | 'showSource' | 'showAttachment'>;
   onTagClick?: (tag: string) => void;
+  onBodyModeChange?: (mode: CardBodyMode) => void;
 }
 
 interface WikiPickerState {
@@ -131,6 +132,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
   onTogglePrintGuides,
   printOptions,
   onTagClick,
+  onBodyModeChange,
 }) => {
   const [bodyMode, setBodyMode] = useState<CardBodyMode>('preview');
   const [isBodyFocused, setIsBodyFocused] = useState(false);
@@ -268,6 +270,10 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
     preSketchModeRef.current = 'preview';
     setBodyMode('preview');
   }, [note.id]);
+
+  useEffect(() => {
+    onBodyModeChange?.(bodyMode);
+  }, [bodyMode, onBodyModeChange]);
 
   useEffect(() => {
     if (bodyMode !== 'edit') {
@@ -687,8 +693,12 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
 
   return (
     <article
-      className={`relative flex flex-col rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-[0_14px_40px_-14px_rgba(0,0,0,0.08)] overflow-hidden ${
-        lockedHeight ? 'h-[450px] sm:h-[480px]' : ''
+      className={`relative flex flex-col rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-[0_14px_40px_-14px_rgba(0,0,0,0.08)] overflow-hidden transition-[height] duration-200 ease-out motion-reduce:transition-none ${
+        lockedHeight
+          ? bodyMode === 'edit'
+            ? 'min-h-[450px] h-[min(68dvh,720px)] sm:h-[min(70dvh,760px)]'
+            : 'h-[450px] sm:h-[480px]'
+          : ''
       }`}
     >
       {/* Calm Minimalist Card Header: Type Pill + Sketch + Preview + More */}
@@ -1007,7 +1017,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               value={note.title}
               onChange={(e) => onUpdateNote(note.id, { title: e.target.value })}
               placeholder="Untitled note..."
-              className="shrink-0 w-full bg-transparent font-serif text-[22px] sm:text-[26px] font-medium tracking-tight leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none mb-2 py-1"
+              className="shrink-0 w-full bg-transparent font-serif text-[22px] sm:text-[26px] font-medium tracking-tight leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none mb-2 py-1 scroll-mt-20"
             />
           )}
 
@@ -1150,7 +1160,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
                 }}
                 placeholder="Write in Markdown (or use Apple Pencil Scribble)... Type [[ to link a note."
                 rows={compact || lockedHeight ? 6 : 10}
-                className="w-full flex-1 min-h-0 overflow-y-auto overscroll-contain bg-transparent resize-none text-base leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none paper-scroll py-1"
+                className="w-full flex-1 min-h-0 overflow-y-auto overscroll-contain bg-transparent resize-none text-base leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none paper-scroll py-1 scroll-mt-20"
               />
             )}
           </div>

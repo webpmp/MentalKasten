@@ -185,6 +185,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
   const [liveDragY, setLiveDragY] = useState<number>(0);
   const [isScrubbing, setIsScrubbing] = useState<boolean>(false);
   const [isMetadataSheetOpen, setIsMetadataSheetOpen] = useState<boolean>(false);
+  const [isCardEditing, setIsCardEditing] = useState<boolean>(false);
   const [searchScope, setSearchScope] = useState<SearchScope>('all');
   const [scopeMenuOpen, setScopeMenuOpen] = useState<boolean>(false);
   const scopeMenuRef = useRef<HTMLDivElement | null>(null);
@@ -821,7 +822,11 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
           <div className="relative w-full flex items-center justify-center gap-2 sm:gap-5 md:gap-7">
             <div className="flex flex-col items-center flex-1 max-w-[720px] min-w-0">
               {/* 3D Perspective Cylindrical Wheel Stack */}
-              <div className="w-full py-[94px] md:py-[152px]">
+              <div
+                className={`w-full transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
+                  isCardEditing ? 'pt-2 pb-6 sm:pt-3' : 'py-[94px] md:py-[152px]'
+                }`}
+              >
                 <div className="rolodex-stage relative w-full z-10">
                   <AnimatePresence initial={false} custom={flipDirection}>
                     {visibleCards.map(({ note, offset }) => {
@@ -957,6 +962,9 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                                   onSearchChange(tag);
                                   triggerSearchPulse();
                                 }}
+                                onBodyModeChange={(mode) =>
+                                  setIsCardEditing(mode === 'edit')
+                                }
                               />
                             </div>
                           ) : (
@@ -1004,16 +1012,26 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
             </div>
 
             {/* Right-Side Vertical Quick-Flip Scrubber */}
-            <RolodexScrubber
-              deck={deck}
-              activeIndex={activeIndex}
-              onJumpToIndex={jumpToIndex}
-              onScrubbingChange={setIsScrubbing}
-            />
+            <div
+              className={`transition-opacity duration-200 ${
+                isCardEditing ? 'opacity-40 pointer-events-none' : ''
+              }`}
+            >
+              <RolodexScrubber
+                deck={deck}
+                activeIndex={activeIndex}
+                onJumpToIndex={jumpToIndex}
+                onScrubbingChange={setIsScrubbing}
+              />
+            </div>
           </div>
 
           {/* Mobile & Tablet Vertical Navigation Controls (↑ Prev / + CAPTURE / ↓ Next) */}
-          <div className="lg:hidden mt-2 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30">
+          <div
+            className={`lg:hidden mt-2 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30 transition-opacity duration-200 ${
+              isCardEditing ? 'opacity-40 pointer-events-none' : ''
+            }`}
+          >
             <button
               type="button"
               onClick={() => stepDeck(-1)}
