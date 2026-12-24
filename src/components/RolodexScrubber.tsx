@@ -133,7 +133,23 @@ export const RolodexScrubber: React.FC<RolodexScrubberProps> = ({
     tickCount === 1 ? 0.5 : i / (tickCount - 1)
   );
 
-  if (count <= 1) return null;
+  if (count < 2) {
+    return (
+      <div
+        data-scrubber="true"
+        aria-hidden="true"
+        className="relative flex flex-col items-center select-none shrink-0 z-40 pointer-events-none"
+      >
+        <div
+          tabIndex={-1}
+          aria-disabled="true"
+          className="relative w-11 min-w-[44px] h-[260px] sm:h-[320px] md:h-[380px] flex items-center justify-center pointer-events-none cursor-default"
+        >
+          <div className="relative w-2 h-full rounded-full bg-[var(--border)]/60" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

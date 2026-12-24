@@ -188,6 +188,62 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
   const [searchScope, setSearchScope] = useState<SearchScope>('all');
   const [scopeMenuOpen, setScopeMenuOpen] = useState<boolean>(false);
   const scopeMenuRef = useRef<HTMLDivElement | null>(null);
+  const [isSearchHighlighted, setIsSearchHighlighted] = useState<boolean>(false);
+  const searchPulseTimerRef = useRef<number | null>(null);
+  const [filterMenuOpen, setFilterMenuOpen] = useState<boolean>(false);
+  const filterMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!filterMenuOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (filterMenuRef.current && !filterMenuRef.current.contains(e.target as Node)) {
+        setFilterMenuOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setFilterMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [filterMenuOpen]);
+
+  const triggerSearchPulse = useCallback(() => {
+    if (searchPulseTimerRef.current !== null) {
+      window.clearTimeout(searchPulseTimerRef.current);
+      searchPulseTimerRef.current = null;
+    }
+    setIsSearchHighlighted(true);
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!reduced) {
+      searchPulseTimerRef.current = window.setTimeout(() => {
+        setIsSearchHighlighted(false);
+        searchPulseTimerRef.current = null;
+      }, 750);
+    } else {
+      searchPulseTimerRef.current = window.setTimeout(() => {
+        setIsSearchHighlighted(false);
+        searchPulseTimerRef.current = null;
+      }, 300);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (searchPulseTimerRef.current !== null) {
+        window.clearTimeout(searchPulseTimerRef.current);
+      }
+    };
+  }, []);
+
+  const isTagFilterActive = searchScope === 'tags' && Boolean(searchQuery.trim());
 
   useEffect(() => {
     if (!scopeMenuOpen) return;
@@ -521,33 +577,74 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
     >
       {/* Calm Touch-Sized Filter & Search Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 sm:pb-4">
-        <div
-          className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] overflow-x-auto no-scrollbar max-w-full shrink-0"
-          role="tablist"
-          aria-label="Filter deck by note type"
-        >
-          {FILTER_OPTIONS.map((opt) => {
-            const isActive = rolodexFilter === opt.value;
+        <div ref={filterMenuRef} className="relative shrink-0">
+          {(() => {
+            const activeOpt =
+              FILTER_OPTIONS.find((o) => o.value === rolodexFilter) ?? FILTER_OPTIONS[0];
             return (
               <button
-                key={opt.value}
                 type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => onFilterChange(opt.value)}
-                className={`inline-flex items-center gap-1.5 px-4 min-h-[44px] text-sm font-medium rounded-full transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                  isActive
-                    ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
+                onClick={() => setFilterMenuOpen((v) => !v)}
+                aria-haspopup="listbox"
+                aria-expanded={filterMenuOpen}
+                aria-label="Filter deck by note type"
+                className="inline-flex items-center justify-between gap-2.5 px-3.5 min-h-[44px] min-w-[148px] text-sm font-medium rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-muted)] text-[var(--text-primary)] transition-colors cursor-pointer whitespace-nowrap"
               >
-                {opt.value !== 'all' && (
-                  <NoteTypeIcon type={opt.value} className="w-4 h-4" />
-                )}
-                <span>{opt.label}</span>
+                <span className="inline-flex items-center gap-2">
+                  {activeOpt.value !== 'all' && (
+                    <NoteTypeIcon type={activeOpt.value} className="w-4 h-4" />
+                  )}
+                  <span>{activeOpt.label}</span>
+                </span>
+                <IconChevronDown
+                  className={`w-4 h-4 text-[var(--text-muted)] transition-transform ${
+                    filterMenuOpen ? 'rotate-180' : ''
+                  }`}
+                  stroke={1.75}
+                  aria-hidden="true"
+                />
               </button>
             );
-          })}
+          })()}
+
+          {filterMenuOpen && (
+            <div
+              role="listbox"
+              aria-label="Note type filter options"
+              className="absolute left-0 top-[calc(100%+6px)] z-30 min-w-[180px] rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-lg p-1"
+            >
+              {FILTER_OPTIONS.map((opt) => {
+                const isActive = rolodexFilter === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      onFilterChange(opt.value);
+                      setFilterMenuOpen(false);
+                    }}
+                    className={`w-full px-3 min-h-[44px] rounded-lg flex items-center justify-between gap-3 text-sm transition-colors cursor-pointer whitespace-nowrap ${
+                      isActive
+                        ? 'bg-[var(--surface-muted)] text-[var(--text-primary)] font-medium'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]/60'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      {opt.value !== 'all' && (
+                        <NoteTypeIcon type={opt.value} className="w-4 h-4" />
+                      )}
+                      <span>{opt.label}</span>
+                    </span>
+                    {isActive && (
+                      <IconCheck className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div
@@ -555,7 +652,21 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
             showMobileSearch ? 'flex' : 'hidden md:flex'
           } items-center gap-2 flex-1 md:flex-initial justify-end`}
         >
-          <div className="relative flex-1 md:w-80 flex items-center bg-[var(--surface)] border border-[var(--border)] rounded-full focus-within:border-[var(--border-strong)] transition-shadow min-h-[44px]">
+          <div
+            style={
+              isSearchHighlighted
+                ? {
+                    borderColor: 'var(--perm-accent)',
+                    boxShadow: '0 0 0 4px color-mix(in srgb, var(--perm-accent) 28%, transparent)',
+                  }
+                : undefined
+            }
+            className={`relative flex-1 md:w-80 flex items-center rounded-xl border min-h-[44px] transition-all duration-700 motion-reduce:transition-none ${
+              isTagFilterActive
+                ? 'border-[color-mix(in_srgb,var(--perm-accent)_40%,var(--border))] bg-[color-mix(in_srgb,var(--perm-accent)_5%,var(--surface))]'
+                : 'bg-[var(--surface)] border-[var(--border)] focus-within:border-[var(--border-strong)]'
+            }`}
+          >
             <IconSearch
               className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               stroke={1.75}
@@ -589,7 +700,11 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                 aria-haspopup="menu"
                 aria-expanded={scopeMenuOpen}
                 aria-label="Search scope"
-                className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-2.5 min-h-[36px] flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
+                className={`text-xs font-medium px-2.5 min-h-[36px] flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                  isTagFilterActive
+                    ? 'text-[var(--perm-accent)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
               >
                 <span>
                   {SEARCH_SCOPE_OPTIONS.find((o) => o.value === searchScope)?.label ?? 'All'}
@@ -638,7 +753,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                 onClick={() => onSearchChange('')}
                 aria-label="Clear search"
                 title="Clear search (Esc)"
-                className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 inline-flex items-center justify-center rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
               >
                 <IconX className="w-4 h-4" stroke={1.75} aria-hidden="true" />
               </button>
@@ -785,7 +900,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                             transformOrigin: 'center center',
                             zIndex: pose.zIndex,
                           }}
-                          className={`rolodex-card-3d ${
+                          className={`rolodex-card-3d outline-none focus:outline-none focus-visible:outline-none ${
                             isFront
                               ? 'relative w-full'
                               : 'absolute inset-0 pointer-events-auto cursor-pointer'
@@ -837,13 +952,18 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                                 showPrintGuides={showPrintGuides}
                                 onTogglePrintGuides={onTogglePrintGuides}
                                 printOptions={printOptions}
+                                onTagClick={(tag) => {
+                                  setSearchScope('tags');
+                                  onSearchChange(tag);
+                                  triggerSearchPulse();
+                                }}
                               />
                             </div>
                           ) : (
                             /* Cylindrical peeking card: exposed edge cleanly shows type icon + title (+ ID on wider screens) */
                             <div
                               style={{ boxShadow: pose.boxShadow }}
-                              className={`w-full h-full rounded-2xl bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--border-strong)] px-4 sm:px-7 flex flex-col overflow-hidden transition-colors ${
+                              className={`w-full h-full rounded-2xl bg-[var(--surface)] border border-[var(--border)] px-4 sm:px-7 flex flex-col overflow-hidden ${
                                 offset < 0 ? 'justify-start pt-3' : 'justify-end pb-3'
                               }`}
                             >

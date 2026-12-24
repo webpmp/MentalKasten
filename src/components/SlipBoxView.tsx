@@ -530,6 +530,7 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                       showPrintGuides={showPrintGuides}
                       onTogglePrintGuides={onTogglePrintGuides}
                       printOptions={printOptions}
+                      onTagClick={(tag) => onSearchChange(tag)}
                     />
                   </div>
                 </motion.div>
@@ -602,7 +603,7 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
         <div className="rounded-2xl bg-[var(--surface-muted)]/80 border border-[var(--border)] p-3.5 sm:p-5 shadow-[inset_0_2px_10px_rgba(0,0,0,0.03)]">
           {/* Search, Sort & Add Slip Row */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 mb-4">
-            <div className="relative flex-1 min-w-[180px]">
+            <div className="relative flex items-center flex-1 min-w-[180px]">
               <IconSearch
                 className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 stroke={1.75}
@@ -612,9 +613,26 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && searchQuery) {
+                    e.preventDefault();
+                    onSearchChange('');
+                  }
+                }}
                 placeholder="Filter drawer..."
-                className="w-full pl-10 pr-3.5 min-h-[44px] text-sm bg-[var(--surface)] border border-[var(--border)] rounded-xl text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
+                className="w-full pl-10 pr-10 min-h-[44px] text-sm bg-[var(--surface)] border border-[var(--border)] rounded-xl text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange('')}
+                  aria-label="Clear filter"
+                  title="Clear filter (Esc)"
+                  className="min-w-[40px] min-h-[40px] absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                >
+                  <IconX className="w-4 h-4" stroke={1.75} aria-hidden="true" />
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto">

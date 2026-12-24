@@ -125,7 +125,7 @@ export const NamingHelpSheet: React.FC<NamingHelpSheetProps> = ({
                   id="naming-help-sheet-title"
                   className="text-lg font-semibold text-[var(--text-primary)] truncate leading-snug"
                 >
-                  Naming &amp; Linking Guide
+                  MentalKasten Guide
                 </h2>
                 <p className="text-sm text-[var(--text-secondary)] truncate mt-0.5">
                   Inline wiki-links, aliases, and Zettelkasten title patterns
@@ -143,7 +143,7 @@ export const NamingHelpSheet: React.FC<NamingHelpSheetProps> = ({
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Close naming and linking guide"
+                  aria-label="Close MentalKasten Guide"
                   className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                 >
                   <IconX className="w-5 h-5" stroke={1.75} />
@@ -296,6 +296,49 @@ export const NamingHelpSheet: React.FC<NamingHelpSheetProps> = ({
                     ) for chronological sorting.
                   </li>
                 </ol>
+              </section>
+
+              {/* Tags & Connections Best Practices */}
+              <section className="space-y-3">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Tags &amp; Connections Best Practices
+                </h3>
+
+                <ul className="rounded-2xl bg-[var(--surface-muted)]/40 divide-y divide-[var(--border)]/50 overflow-hidden text-[15px] leading-relaxed">
+                  <li className="px-4 sm:px-5 py-3.5 text-[var(--text-secondary)]">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      Tags (1–3 max):
+                    </span>{' '}
+                    Keep tags tight so notes stay scannable and fit cleanly on printed index
+                    cards. Aim for 2–3 high-signal entry points per note rather than cataloging
+                    every keyword.
+                  </li>
+                  <li className="px-4 sm:px-5 py-3.5 text-[var(--text-secondary)]">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      Connections (no hard limit):
+                    </span>{' '}
+                    Regular permanent notes typically hold{' '}
+                    <strong className="font-medium text-[var(--text-primary)]">
+                      2–5 direct links
+                    </strong>
+                    . Because atomic notes stay focused on one idea, they naturally self-limit—if
+                    a standard note collects 15–20+ links, consider splitting it.
+                  </li>
+                  <li className="px-4 sm:px-5 py-3.5 text-[var(--text-secondary)]">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      Hub &amp; Structure Notes:
+                    </span>{' '}
+                    Maps of content or structure notes are designed to act as tables of contents,
+                    so dozens of organized links on a hub note is completely normal.
+                  </li>
+                  <li className="px-4 sm:px-5 py-3.5 text-[var(--text-secondary)]">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      Meaning over count:
+                    </span>{' '}
+                    Link only when there is a clear relationship (supports, disagrees, extends, or
+                    relates)—not just because two notes share a word.
+                  </li>
+                </ul>
               </section>
             </div>
           </motion.div>

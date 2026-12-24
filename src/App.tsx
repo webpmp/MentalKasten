@@ -646,9 +646,9 @@ export default function App() {
               MentalKasten
             </button>
 
-            {/* Zone 2 (iPad & Desktop >= 768px): Centered Segmented Pill View Switcher */}
+            {/* Zone 2 (iPad & Desktop >= 768px): Centered Underline Tabs */}
             <nav
-              className="hidden md:inline-flex items-center p-1 rounded-full bg-[var(--surface-muted)] border border-[var(--border)]"
+              className="hidden md:inline-flex items-center gap-6"
               aria-label="Primary visual metaphors"
             >
               {VIEW_TABS.map((tab) => {
@@ -659,10 +659,10 @@ export default function App() {
                     type="button"
                     onClick={() => handleSetView(tab.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`px-4 min-h-[44px] text-sm font-medium rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-1 min-h-[44px] text-sm border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
-                        ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        ? 'text-[var(--text-primary)] font-semibold border-[var(--text-primary)]'
+                        : 'text-[var(--text-secondary)] font-medium border-transparent hover:text-[var(--text-primary)]'
                     }`}
                   >
                     {tab.label}
@@ -672,16 +672,16 @@ export default function App() {
             </nav>
 
             {/* Zone 3: Desktop Archive & Data | Mobile Search + Settings */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={handleMobileSearchClick}
                 aria-label="Toggle search"
                 aria-pressed={showMobileSearch}
-                className={`md:hidden w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full border transition-colors cursor-pointer ${
+                className={`md:hidden w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
                   showMobileSearch
-                    ? 'theme-cta border-transparent'
-                    : 'bg-[var(--surface)] text-[var(--text-primary)] border-[var(--border)] hover:bg-[var(--surface-muted)]'
+                    ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
                 }`}
               >
                 <IconSearch className="w-5 h-5" stroke={1.75} />
@@ -690,9 +690,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setHelpOpen(true)}
-                aria-label="Naming and linking guide"
-                title="Naming & Linking Guide"
-                className="w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] border border-[var(--border)] shadow-2xs transition-colors cursor-pointer shrink-0"
+                aria-label="MentalKasten Guide"
+                title="MentalKasten Guide"
+                className="w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer shrink-0"
               >
                 <IconHelp className="w-5 h-5" stroke={1.75} aria-hidden="true" />
               </button>
@@ -703,10 +703,10 @@ export default function App() {
                 aria-label="Settings"
                 aria-pressed={settingsViewOpen}
                 title="Settings (Card ID & Tag Manager)"
-                className={`w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full border shadow-2xs transition-colors cursor-pointer shrink-0 ${
+                className={`w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer shrink-0 ${
                   settingsViewOpen
-                    ? 'theme-cta border-transparent'
-                    : 'bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] border-[var(--border)]'
+                    ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
                 }`}
               >
                 <IconSettings className="w-5 h-5" stroke={1.75} aria-hidden="true" />
@@ -716,7 +716,7 @@ export default function App() {
                 type="button"
                 onClick={() => setSettingsOpen(true)}
                 aria-label="Archive and Data settings"
-                className="inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 min-h-[44px] min-w-[44px] text-sm font-medium text-[var(--text-primary)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] rounded-full shadow-2xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-3 sm:px-3.5 min-h-[44px] min-w-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <IconAdjustmentsHorizontal className="w-4 h-4 md:hidden" stroke={1.75} aria-hidden="true" />
                 <span className="hidden sm:inline">Archive &amp; Data</span>
@@ -811,6 +811,11 @@ export default function App() {
             </>
           )}
         </main>
+
+        {/* Minimal Copyright Footer */}
+        <footer className="no-print border-t border-[var(--border)]/50 text-xs text-[var(--text-muted)] text-center py-4 pb-20 md:pb-4 px-4">
+          MentalKasten © 2026 Chris Adkins
+        </footer>
 
         {/* Sleek Floating Pill Capture Button (Slip Box only; Rolodex has centered + CAPTURE in bottom nav) */}
         {!settingsViewOpen && state.activeView === 'slipbox' && (

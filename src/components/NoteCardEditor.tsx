@@ -62,6 +62,7 @@ interface NoteCardEditorProps {
   showPrintGuides?: boolean;
   onTogglePrintGuides?: () => void;
   printOptions?: Pick<PrintOptions, 'showTags' | 'showLinks' | 'showSource' | 'showAttachment'>;
+  onTagClick?: (tag: string) => void;
 }
 
 interface WikiPickerState {
@@ -129,6 +130,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
   showPrintGuides = false,
   onTogglePrintGuides,
   printOptions,
+  onTagClick,
 }) => {
   const [bodyMode, setBodyMode] = useState<CardBodyMode>('preview');
   const [isBodyFocused, setIsBodyFocused] = useState(false);
@@ -702,7 +704,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
             triggerPrefix={
               <NoteTypeIcon type={note.type} className="w-4 h-4" inheritColor />
             }
-            triggerClassName={`inline-flex items-center justify-between gap-2 pl-3.5 pr-3 min-h-[44px] rounded-full border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/15 ${meta.badgeClass}`}
+            triggerClassName={`inline-flex items-center justify-between gap-2 pl-3 pr-2.5 min-h-[40px] rounded-lg border text-sm font-medium transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/15 ${meta.badgeClass}`}
           />
 
           {note.status === 'archived' && (
@@ -894,7 +896,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
                         stroke={1.75}
                         aria-hidden="true"
                       />
-                      <span>Naming &amp; Linking Guide</span>
+                      <span>MentalKasten Guide</span>
                     </button>
                   )}
 
@@ -1215,29 +1217,38 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
 
       {/* Metadata Footer Bar: opens Overlay Sheet in Rolodex, or expands inline in Slip Box */}
       <div className="shrink-0 border-t border-[var(--border)]/70 rounded-b-2xl overflow-hidden bg-[var(--surface-muted)]/35">
-        <button
-          type="button"
-          onClick={() => {
-            if (onOpenMetadataSheet) {
-              onOpenMetadataSheet();
-            } else {
-              setMetadataOpen((v) => !v);
-            }
-          }}
-          aria-haspopup={onOpenMetadataSheet ? 'dialog' : undefined}
-          aria-expanded={onOpenMetadataSheet ? undefined : metadataOpen}
-          className="w-full px-5 sm:px-8 min-h-[52px] flex items-center justify-between gap-3 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]/60 transition-colors cursor-pointer"
-        >
-          {/* Left: Actual tags (up to 3 + subtle +N for legacy notes) */}
+        <div className="w-full px-5 sm:px-8 min-h-[52px] flex items-center justify-between gap-3">
+          {/* Left: Actual tags (sibling buttons, never nested inside the modal trigger) */}
           <div className="flex items-center gap-2 min-w-0 font-mono text-xs text-[var(--text-muted)] truncate">
             {note.tags.length === 0 ? (
-              <span className="font-sans text-xs text-[var(--text-muted)]">Add tags</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (onOpenMetadataSheet) {
+                    onOpenMetadataSheet();
+                  } else {
+                    setMetadataOpen((v) => !v);
+                  }
+                }}
+                className="font-sans text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+              >
+                Add tags
+              </button>
             ) : (
               <>
                 {note.tags.slice(0, 3).map((tag) => (
-                  <span key={tag} className="truncate">
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onTagClick?.(tag);
+                    }}
+                    title={`Search tag #${tag}`}
+                    className="truncate hover:text-[var(--text-primary)] hover:underline underline-offset-2 cursor-pointer transition-colors"
+                  >
                     #{tag}
-                  </span>
+                  </button>
                 ))}
                 {note.tags.length > 3 && (
                   <span className="shrink-0 text-[var(--text-muted)]/80">
@@ -1248,13 +1259,28 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
             )}
           </div>
 
-          {/* Right: Quiet non-zero connection icons + trailing chevron */}
-          <div className="flex items-center gap-2.5 shrink-0 text-xs font-mono tabular-nums text-[var(--text-secondary)]">
+          {/* Right: Sibling trigger button for connection icon counts + chevron */}
+          <button
+            type="button"
+            onClick={() => {
+              if (onOpenMetadataSheet) {
+                onOpenMetadataSheet();
+              } else {
+                setMetadataOpen((v) => !v);
+              }
+            }}
+            aria-haspopup={onOpenMetadataSheet ? 'dialog' : undefined}
+            aria-expanded={onOpenMetadataSheet ? undefined : metadataOpen}
+            aria-label="Open tags and connections"
+            className="flex-1 flex items-center justify-end gap-2.5 min-h-[44px] text-xs font-mono tabular-nums text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+          >
             {note.links.length > 0 && (
               <span
                 className="inline-flex items-center gap-1"
                 title={`${note.links.length} outgoing`}
-                aria-label={`${note.links.length} outgoing links`}
+                aria-label={`${note.links.length} outgoing ${
+                  note.links.length === 1 ? 'link' : 'links'
+                }`}
               >
                 <IconArrowUpRight className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
                 <span>{note.links.length}</span>
@@ -1263,8 +1289,12 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
             {backlinks.length > 0 && (
               <span
                 className="inline-flex items-center gap-1"
-                title={`${backlinks.length} backlinks`}
-                aria-label={`${backlinks.length} backlinks`}
+                title={`${backlinks.length} ${
+                  backlinks.length === 1 ? 'backlink' : 'backlinks'
+                }`}
+                aria-label={`${backlinks.length} ${
+                  backlinks.length === 1 ? 'backlink' : 'backlinks'
+                }`}
               >
                 <IconArrowDownLeft className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
                 <span>{backlinks.length}</span>
@@ -1277,7 +1307,9 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               <span
                 className="inline-flex items-center gap-1"
                 title={`${relationshipCounts.structure} structure`}
-                aria-label={`${relationshipCounts.structure} structure connections`}
+                aria-label={`${relationshipCounts.structure} structure ${
+                  relationshipCounts.structure === 1 ? 'connection' : 'connections'
+                }`}
               >
                 <IconStack2 className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
                 <span>{relationshipCounts.structure}</span>
@@ -1287,7 +1319,9 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               <span
                 className="inline-flex items-center gap-1"
                 title={`${relationshipCounts.related} related`}
-                aria-label={`${relationshipCounts.related} related connections`}
+                aria-label={`${relationshipCounts.related} related ${
+                  relationshipCounts.related === 1 ? 'connection' : 'connections'
+                }`}
               >
                 <IconLink className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
                 <span>{relationshipCounts.related}</span>
@@ -1297,7 +1331,9 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               <span
                 className="inline-flex items-center gap-1"
                 title={`${relationshipCounts.supports} supports`}
-                aria-label={`${relationshipCounts.supports} supporting connections`}
+                aria-label={`${relationshipCounts.supports} supporting ${
+                  relationshipCounts.supports === 1 ? 'connection' : 'connections'
+                }`}
               >
                 <IconCircleCheck className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
                 <span>{relationshipCounts.supports}</span>
@@ -1307,7 +1343,9 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               <span
                 className="inline-flex items-center gap-1"
                 title={`${relationshipCounts.disagrees} disagrees`}
-                aria-label={`${relationshipCounts.disagrees} disagreeing connections`}
+                aria-label={`${relationshipCounts.disagrees} disagreeing ${
+                  relationshipCounts.disagrees === 1 ? 'connection' : 'connections'
+                }`}
               >
                 <IconAlertTriangle className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
                 <span>{relationshipCounts.disagrees}</span>
@@ -1320,14 +1358,14 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               stroke={1.75}
               aria-hidden="true"
             />
-          </div>
-        </button>
+          </button>
+        </div>
 
         {!onOpenMetadataSheet && metadataOpen && (
           <div className="px-5 sm:px-8 pb-5 pt-2 border-t border-[var(--border)]/60 space-y-5 bg-[var(--surface-muted)]/40">
             {/* Tags Editor */}
             <div className="space-y-2.5">
-              <div className="text-sm font-medium text-[var(--text-primary)]">Tags</div>
+              <div className="text-sm font-semibold text-[var(--text-primary)]">Tags</div>
               <div className="flex flex-wrap items-center gap-2">
                 {note.tags.map((tag) => (
                   <span
@@ -1366,13 +1404,13 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
             {/* Connections (Outgoing Links & Backlinks) */}
             <div className="space-y-3 pt-3 border-t border-[var(--border)]/60">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm text-[var(--text-secondary)] tabular-nums">
-                  <span className="font-medium text-[var(--text-primary)]">Connections</span>
-                  <span className="mx-1.5" aria-hidden="true">
-                    ·
+                <div className="flex items-baseline gap-2">
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">
+                    Connections
                   </span>
-                  <span>
-                    {note.links.length} outgoing, {backlinks.length} backlinks
+                  <span className="text-xs text-[var(--text-secondary)] font-normal tabular-nums">
+                    {note.links.length} outgoing, {backlinks.length}{' '}
+                    {backlinks.length === 1 ? 'backlink' : 'backlinks'}
                   </span>
                 </div>
 
@@ -1450,96 +1488,95 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
 
               {/* Outgoing Links & Backlinks */}
               {(note.links.length > 0 || backlinks.length > 0) && (
-                <div className="space-y-3 pt-1">
+                <div className="space-y-4 pt-1">
                   {note.links.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium text-[var(--text-secondary)] mr-1">
+                    <div className="space-y-2">
+                      <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
                         Links
-                      </span>
-                      {note.links.map((link) => {
-                        const target = notesMap.get(link.targetId);
-                        const relMeta = RELATIONSHIP_META[link.relationship];
-                        return (
-                          <div
-                            key={`${link.targetId}-${link.relationship}`}
-                            className="inline-flex items-center gap-1.5 pl-3.5 pr-1.5 min-h-[44px] rounded-full border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-sm text-[var(--text-primary)] transition-colors max-w-full"
-                          >
-                            <button
-                              type="button"
-                              onClick={() => target && onNavigateNote(target.id)}
-                              className="inline-flex items-center gap-2 min-w-0 cursor-pointer min-h-[42px]"
-                              title={
-                                target ? `${relMeta.label}: ${target.title}` : link.targetId
-                              }
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {note.links.map((link) => {
+                          const target = notesMap.get(link.targetId);
+                          const relMeta = RELATIONSHIP_META[link.relationship];
+                          return (
+                            <div
+                              key={`${link.targetId}-${link.relationship}`}
+                              className="inline-flex items-center gap-1.5 pl-3.5 pr-1.5 min-h-[44px] rounded-full border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-sm text-[var(--text-primary)] transition-colors max-w-full"
                             >
-                              <span
-                                className="w-2 h-2 rounded-full shrink-0"
-                                style={{ backgroundColor: relMeta.colorVar }}
+                              <button
+                                type="button"
+                                onClick={() => target && onNavigateNote(target.id)}
+                                className="inline-flex items-center gap-2 min-w-0 cursor-pointer min-h-[42px]"
+                                title={
+                                  target ? `${relMeta.label}: ${target.title}` : link.targetId
+                                }
+                              >
+                                <span
+                                  className="font-medium shrink-0"
+                                  style={{ color: relMeta.colorVar }}
+                                >
+                                  {relMeta.label}
+                                </span>
+                                <span className="font-mono tabular-nums text-xs text-[var(--text-secondary)] shrink-0">
+                                  {link.targetId}
+                                </span>
+                                <span className="truncate max-w-[180px] font-medium text-[var(--text-primary)]">
+                                  {target ? target.title : 'Missing note'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onRemoveLink(note.id, link.targetId)}
+                                className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] cursor-pointer shrink-0"
+                                title="Remove link"
+                                aria-label={`Remove link to ${link.targetId}`}
+                              >
+                                <IconX className="w-3.5 h-3.5" stroke={1.75} />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {backlinks.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                        Backlinks
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {backlinks.map(({ sourceNote, relationship }) => {
+                          const relMeta = RELATIONSHIP_META[relationship];
+                          return (
+                            <button
+                              key={`${sourceNote.id}-${relationship}`}
+                              type="button"
+                              onClick={() => onNavigateNote(sourceNote.id)}
+                              className="inline-flex items-center gap-2 px-3.5 min-h-[44px] rounded-full border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-sm text-[var(--text-primary)] transition-colors cursor-pointer max-w-full"
+                            >
+                              <IconArrowUpRight
+                                className="w-3.5 h-3.5 shrink-0"
+                                stroke={1.75}
+                                style={{ color: relMeta.colorVar }}
                                 aria-hidden="true"
                               />
                               <span
                                 className="font-medium shrink-0"
                                 style={{ color: relMeta.colorVar }}
                               >
-                                {relMeta.label}
+                                {relMeta.inverseLabel}
                               </span>
                               <span className="font-mono tabular-nums text-xs text-[var(--text-secondary)] shrink-0">
-                                {link.targetId}
+                                {sourceNote.id}
                               </span>
                               <span className="truncate max-w-[180px] font-medium text-[var(--text-primary)]">
-                                {target ? target.title : 'Missing note'}
+                                {sourceNote.title}
                               </span>
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => onRemoveLink(note.id, link.targetId)}
-                              className="w-9 h-9 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] cursor-pointer shrink-0"
-                              title="Remove link"
-                              aria-label={`Remove link to ${link.targetId}`}
-                            >
-                              <IconX className="w-3.5 h-3.5" stroke={1.75} />
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {backlinks.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium text-[var(--text-secondary)] mr-1">
-                        Backlinks
-                      </span>
-                      {backlinks.map(({ sourceNote, relationship }) => {
-                        const relMeta = RELATIONSHIP_META[relationship];
-                        return (
-                          <button
-                            key={`${sourceNote.id}-${relationship}`}
-                            type="button"
-                            onClick={() => onNavigateNote(sourceNote.id)}
-                            className="inline-flex items-center gap-2 px-3.5 min-h-[44px] rounded-full border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)] text-sm text-[var(--text-primary)] transition-colors cursor-pointer max-w-full"
-                          >
-                            <IconArrowUpRight
-                              className="w-3.5 h-3.5 shrink-0"
-                              stroke={1.75}
-                              style={{ color: relMeta.colorVar }}
-                              aria-hidden="true"
-                            />
-                            <span
-                              className="font-medium shrink-0"
-                              style={{ color: relMeta.colorVar }}
-                            >
-                              {relMeta.inverseLabel}
-                            </span>
-                            <span className="font-mono tabular-nums text-xs text-[var(--text-secondary)] shrink-0">
-                              {sourceNote.id}
-                            </span>
-                            <span className="truncate max-w-[180px] font-medium text-[var(--text-primary)]">
-                              {sourceNote.title}
-                            </span>
-                          </button>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>
