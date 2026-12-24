@@ -78,6 +78,7 @@ export default function App() {
   const [rolodexSearch, setRolodexSearch] = useState('');
   const [slipboxSearch, setSlipboxSearch] = useState('');
   const [showMobileSearch, setShowMobileSearch] = useState(false);
+  const [isSlipBoxEditing, setIsSlipBoxEditing] = useState(false);
 
   // Printable Hard-Copy Index Cards state
   const [printModalOpen, setPrintModalOpen] = useState(false);
@@ -793,6 +794,7 @@ export default function App() {
                   showPrintGuides={showPrintGuides}
                   onTogglePrintGuides={handleTogglePrintGuides}
                   printOptions={printOptions}
+                  onEditingChange={setIsSlipBoxEditing}
                 />
               )}
 
@@ -817,8 +819,8 @@ export default function App() {
           MentalKasten © 2026 Chris Adkins
         </footer>
 
-        {/* Sleek Floating Pill Capture Button (Slip Box only; Rolodex has centered + CAPTURE in bottom nav) */}
-        {!settingsViewOpen && state.activeView === 'slipbox' && (
+        {/* Sleek Floating Pill Capture Button (Slip Box only, hidden while editing) */}
+        {!settingsViewOpen && state.activeView === 'slipbox' && !isSlipBoxEditing && (
           <button
             type="button"
             onClick={() => openCaptureModal('fleeting')}

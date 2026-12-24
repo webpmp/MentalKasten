@@ -125,6 +125,7 @@ interface SlipBoxViewProps {
   showPrintGuides?: boolean;
   onTogglePrintGuides?: () => void;
   printOptions?: Pick<PrintOptions, 'showTags' | 'showLinks' | 'showSource' | 'showAttachment'>;
+  onEditingChange?: (editing: boolean) => void;
 }
 
 interface SortableSlipRowProps {
@@ -283,6 +284,7 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
   showPrintGuides = false,
   onTogglePrintGuides,
   printOptions,
+  onEditingChange,
 }) => {
   const [editorSheetOpen, setEditorSheetOpen] = useState(false);
   const [sortBy, setSortBy] = useState<SlipBoxSort>(() => loadSavedSlipBoxSort());
@@ -531,6 +533,7 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                       onTogglePrintGuides={onTogglePrintGuides}
                       printOptions={printOptions}
                       onTagClick={(tag) => onSearchChange(tag)}
+                      onBodyModeChange={(mode) => onEditingChange?.(mode === 'edit')}
                     />
                   </div>
                 </motion.div>

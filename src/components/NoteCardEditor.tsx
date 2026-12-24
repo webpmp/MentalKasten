@@ -20,6 +20,7 @@ import {
   IconRestore,
   IconSparkles,
   IconStack2,
+  IconTag,
   IconTrash,
   IconX,
 } from '@tabler/icons-react';
@@ -150,6 +151,8 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
   const [wikiRel, setWikiRel] = useState<LinkRelationship>('related');
   const [wikiHighlightIdx, setWikiHighlightIdx] = useState(0);
   const [linkSheetOpen, setLinkSheetOpen] = useState(false);
+  const [tagsModalOpen, setTagsModalOpen] = useState(false);
+  const [connectionsModalOpen, setConnectionsModalOpen] = useState(false);
 
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -726,6 +729,24 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
 
         {/* Essential Controls + More Menu */}
         <div className="flex items-center gap-1.5 shrink-0">
+          {bodyMode === 'edit' && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                recordBodySelection();
+                setLinkSheetOpen(true);
+              }}
+              aria-haspopup="dialog"
+              aria-label="Link note"
+              title="Link note"
+              className="inline-flex items-center gap-2 px-3.5 min-h-[44px] text-sm font-medium rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <IconLinkPlus className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
+              <span className="hidden sm:inline">Link</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={(e) => {
@@ -1059,21 +1080,10 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
             )
           )}
 
-          {/* Touch-Friendly Link Note Action Row (shown only in Edit mode) */}
+          {/* Formatting Toolbar (shown only in Edit mode, above keyboard) */}
           {bodyMode === 'edit' && (
-            <div className="shrink-0 flex items-center gap-2 mb-2 pt-2 border-t border-[var(--border)]/50">
-              <button
-                type="button"
-                onClick={() => {
-                  recordBodySelection();
-                  setLinkSheetOpen(true);
-                }}
-                aria-haspopup="dialog"
-                className="min-h-[44px] px-3.5 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-muted)] text-sm font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
-              >
-                <IconLinkPlus className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-                <span>Link Note</span>
-              </button>
+            <div className="shrink-0 mb-2 pt-2 border-t border-[var(--border)]/50">
+              <MarkdownToolbar onFormat={handleMarkdownFormat} className="rounded-xl border border-[var(--border)]/60" />
             </div>
           )}
 
@@ -1203,12 +1213,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
         </div>
       )}
 
-      {/* Touch-Friendly Markdown Formatting Toolbar (visible while editing body or using link picker) */}
-      {bodyMode === 'edit' && (isBodyFocused || wikiPicker !== null) && (
-        <MarkdownToolbar onFormat={handleMarkdownFormat} className="shrink-0" />
-      )}
-
-      {/* Attached Transparent Sketches (positioned below formatting toolbar for immediate toolbar access) */}
+      {/* Attached Transparent Sketches (positioned below editor for immediate toolbar access) */}
       {bodyMode !== 'sketch' && (
         <div className="px-5 sm:px-8 pb-3 shrink-0 empty:hidden">
           <SketchGallery
@@ -1228,24 +1233,33 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
       {/* Metadata Footer Bar: opens Overlay Sheet in Rolodex, or expands inline in Slip Box */}
       <div className="shrink-0 border-t border-[var(--border)]/70 rounded-b-2xl overflow-hidden bg-[var(--surface-muted)]/35">
         <div className="w-full px-5 sm:px-8 min-h-[52px] flex items-center justify-between gap-3">
-          {/* Left: Actual tags (sibling buttons, never nested inside the modal trigger) */}
-          <div className="flex items-center gap-2 min-w-0 font-mono text-xs text-[var(--text-muted)] truncate">
+          {/* Left: Manage tags trigger + clickable #tag search buttons */}
+          <div className="flex items-center gap-1.5 min-w-0 font-mono text-xs text-[var(--text-muted)]">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setTagsModalOpen(true);
+              }}
+              aria-label="Manage tags"
+              title="Manage tags"
+              className="w-8 h-8 min-w-[32px] min-h-[32px] inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer shrink-0"
+            >
+              <IconTag className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
+            </button>
             {note.tags.length === 0 ? (
               <button
                 type="button"
-                onClick={() => {
-                  if (onOpenMetadataSheet) {
-                    onOpenMetadataSheet();
-                  } else {
-                    setMetadataOpen((v) => !v);
-                  }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setTagsModalOpen(true);
                 }}
                 className="font-sans text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
               >
                 Add tags
               </button>
             ) : (
-              <>
+              <div className="flex items-center gap-2 min-w-0 truncate">
                 {note.tags.slice(0, 3).map((tag) => (
                   <button
                     key={tag}
@@ -1265,23 +1279,16 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
                     +{note.tags.length - 3}
                   </span>
                 )}
-              </>
+              </div>
             )}
           </div>
 
-          {/* Right: Sibling trigger button for connection icon counts + chevron */}
+          {/* Right: Sibling trigger button for Connections modal */}
           <button
             type="button"
-            onClick={() => {
-              if (onOpenMetadataSheet) {
-                onOpenMetadataSheet();
-              } else {
-                setMetadataOpen((v) => !v);
-              }
-            }}
-            aria-haspopup={onOpenMetadataSheet ? 'dialog' : undefined}
-            aria-expanded={onOpenMetadataSheet ? undefined : metadataOpen}
-            aria-label="Open tags and connections"
+            onClick={() => setConnectionsModalOpen(true)}
+            aria-haspopup="dialog"
+            aria-label="Connections"
             className="flex-1 flex items-center justify-end gap-2.5 min-h-[44px] text-xs font-mono tabular-nums text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
           >
             {note.links.length > 0 && (
@@ -1595,6 +1602,230 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
           </div>
         )}
       </div>
+      {/* Dedicated Tags Modal */}
+      {tagsModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Manage tags"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
+          onClick={() => setTagsModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]/70">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">Tags</h3>
+              <button
+                type="button"
+                onClick={() => setTagsModalOpen(false)}
+                aria-label="Close tags modal"
+                className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] cursor-pointer"
+              >
+                <IconX className="w-5 h-5" stroke={1.75} />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="flex flex-wrap items-center gap-2">
+                {note.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center gap-1.5 pl-3.5 pr-1.5 min-h-[40px] rounded-full bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-primary)] text-sm font-medium"
+                  >
+                    <span>#{tag}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveTag(tag)}
+                      className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)] cursor-pointer"
+                      aria-label={`Remove tag ${tag}`}
+                    >
+                      <IconX className="w-3.5 h-3.5" stroke={1.75} />
+                    </button>
+                  </span>
+                ))}
+                {note.tags.length === 0 && (
+                  <p className="text-sm text-[var(--text-muted)]">No tags yet.</p>
+                )}
+              </div>
+              {note.tags.length < 3 ? (
+                <form onSubmit={handleAddTag} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={tagDraft}
+                    onChange={(e) => setTagDraft(e.target.value)}
+                    placeholder="Add a tag..."
+                    autoFocus
+                    className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)]"
+                  />
+                  <button
+                    type="submit"
+                    className="px-4 min-h-[44px] rounded-xl text-sm font-medium theme-cta cursor-pointer"
+                  >
+                    Add
+                  </button>
+                </form>
+              ) : (
+                <p className="text-xs text-[var(--text-muted)]">Max 3 tags per note</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Dedicated Connections Modal */}
+      {connectionsModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Connections"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]"
+          onClick={() => setConnectionsModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg max-h-[80dvh] flex flex-col rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]/70 shrink-0">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">Connections</h3>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    recordBodySelection();
+                    setLinkSheetOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-xl text-sm font-medium text-[var(--text-primary)] bg-[var(--surface-muted)] hover:bg-[var(--border)]/60 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <IconLinkPlus className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
+                  <span>Link Note</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConnectionsModalOpen(false)}
+                  aria-label="Close connections modal"
+                  className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] cursor-pointer"
+                >
+                  <IconX className="w-5 h-5" stroke={1.75} />
+                </button>
+              </div>
+            </div>
+            <div className="p-5 overflow-y-auto space-y-5">
+              {note.links.length === 0 && backlinks.length === 0 ? (
+                <p className="text-sm text-[var(--text-muted)]">
+                  No connections yet. Click Link Note to connect this note to another.
+                </p>
+              ) : (
+                <>
+                  {note.links.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                        <IconArrowUpRight className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
+                        <span>Links</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {note.links.map((link) => {
+                          const target = notesMap.get(link.targetId);
+                          const relMeta = RELATIONSHIP_META[link.relationship];
+                          const RelIcon = RELATIONSHIP_ICON[link.relationship];
+                          return (
+                            <div
+                              key={`${link.targetId}-${link.relationship}`}
+                              className="inline-flex items-center gap-1.5 pl-3.5 pr-1.5 min-h-[44px] rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text-primary)] max-w-full"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConnectionsModalOpen(false);
+                                  target && onNavigateNote(target.id);
+                                }}
+                                className="inline-flex items-center gap-2 min-w-0 cursor-pointer min-h-[42px]"
+                              >
+                                <RelIcon
+                                  className="w-3.5 h-3.5 shrink-0"
+                                  stroke={1.75}
+                                  style={{ color: relMeta.colorVar }}
+                                  aria-hidden="true"
+                                />
+                                <span
+                                  className="font-medium shrink-0"
+                                  style={{ color: relMeta.colorVar }}
+                                >
+                                  {relMeta.label}
+                                </span>
+                                <span className="font-mono tabular-nums text-xs text-[var(--text-secondary)] shrink-0">
+                                  {link.targetId}
+                                </span>
+                                <span className="truncate max-w-[180px] font-medium text-[var(--text-primary)]">
+                                  {target ? target.title : 'Missing note'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onRemoveLink(note.id, link.targetId)}
+                                className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] cursor-pointer shrink-0"
+                                aria-label={`Remove link to ${link.targetId}`}
+                              >
+                                <IconX className="w-3.5 h-3.5" stroke={1.75} />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {backlinks.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+                        <IconArrowDownLeft className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
+                        <span>Backlinks</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {backlinks.map(({ sourceNote, relationship }) => {
+                          const relMeta = RELATIONSHIP_META[relationship];
+                          const RelIcon = RELATIONSHIP_ICON[relationship];
+                          return (
+                            <button
+                              key={`${sourceNote.id}-${relationship}`}
+                              type="button"
+                              onClick={() => {
+                                setConnectionsModalOpen(false);
+                                onNavigateNote(sourceNote.id);
+                              }}
+                              className="inline-flex items-center gap-2 px-3.5 min-h-[44px] rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text-primary)] cursor-pointer max-w-full"
+                            >
+                              <RelIcon
+                                className="w-3.5 h-3.5 shrink-0"
+                                stroke={1.75}
+                                style={{ color: relMeta.colorVar }}
+                                aria-hidden="true"
+                              />
+                              <span
+                                className="font-medium shrink-0"
+                                style={{ color: relMeta.colorVar }}
+                              >
+                                {relMeta.inverseLabel}
+                              </span>
+                              <span className="font-mono tabular-nums text-xs text-[var(--text-secondary)] shrink-0">
+                                {sourceNote.id}
+                              </span>
+                              <span className="truncate max-w-[180px] font-medium text-[var(--text-primary)]">
+                                {sourceNote.title}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <NoteLinkPickerSheet
         isOpen={linkSheetOpen}
         notes={allNotes}

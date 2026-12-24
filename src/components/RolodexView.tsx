@@ -577,7 +577,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
       aria-label="Vertical 3D Rolodex Wheel"
     >
       {/* Calm Touch-Sized Filter & Search Toolbar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 sm:pb-4">
+      <div className="relative z-20 flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 sm:pb-4">
         <div ref={filterMenuRef} className="relative shrink-0">
           {(() => {
             const activeOpt =
@@ -829,7 +829,9 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
               >
                 <div className="rolodex-stage relative w-full z-10">
                   <AnimatePresence initial={false} custom={flipDirection}>
-                    {visibleCards.map(({ note, offset }) => {
+                    {visibleCards
+                      .filter(({ offset }) => !isCardEditing || offset === 0)
+                      .map(({ note, offset }) => {
                       const isFront = offset === 0;
                       const pose = getWheelPose(
                         offset,
@@ -995,43 +997,38 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                 </div>
               </div>
 
-              {/* Centered Capture Action (Desktop) */}
-              <div className="hidden lg:flex items-center justify-center mt-2 z-30">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenCapture(rolodexFilter === 'all' ? 'fleeting' : rolodexFilter)
-                  }
-                  aria-label="Capture new note"
-                  title="Quick Capture new fleeting or literature note (Cmd/Ctrl + K)"
-                  className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-full theme-cta shadow-sm text-sm font-medium tracking-wide active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-                >
-                  <span>+ CAPTURE</span>
-                </button>
-              </div>
+              {/* Centered Capture Action (Desktop, hidden during Edit mode) */}
+              {!isCardEditing && (
+                <div className="hidden lg:flex items-center justify-center mt-2 z-30">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenCapture(rolodexFilter === 'all' ? 'fleeting' : rolodexFilter)
+                    }
+                    aria-label="Capture new note"
+                    title="Quick Capture new fleeting or literature note (Cmd/Ctrl + K)"
+                    className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-full theme-cta shadow-sm text-sm font-medium tracking-wide active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    <span>+ CAPTURE</span>
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Right-Side Vertical Quick-Flip Scrubber */}
-            <div
-              className={`transition-opacity duration-200 ${
-                isCardEditing ? 'opacity-40 pointer-events-none' : ''
-              }`}
-            >
+            {/* Right-Side Vertical Quick-Flip Scrubber (hidden during Edit mode) */}
+            {!isCardEditing && (
               <RolodexScrubber
                 deck={deck}
                 activeIndex={activeIndex}
                 onJumpToIndex={jumpToIndex}
                 onScrubbingChange={setIsScrubbing}
               />
-            </div>
+            )}
           </div>
 
           {/* Mobile & Tablet Vertical Navigation Controls (↑ Prev / + CAPTURE / ↓ Next) */}
-          <div
-            className={`lg:hidden mt-2 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30 transition-opacity duration-200 ${
-              isCardEditing ? 'opacity-40 pointer-events-none' : ''
-            }`}
-          >
+          {!isCardEditing && (
+            <div className="lg:hidden mt-2 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30">
             <button
               type="button"
               onClick={() => stepDeck(-1)}
@@ -1064,6 +1061,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
               ↓ Next
             </button>
           </div>
+          )}
         </div>
       )}
 
