@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  IconAdjustmentsHorizontal,
+  IconDatabase,
   IconFileText,
   IconHelp,
   IconLayoutKanban,
   IconPlus,
+  IconPrinter,
   IconSearch,
   IconSettings,
   IconStack2,
@@ -690,6 +691,16 @@ export default function App() {
 
               <button
                 type="button"
+                onClick={handleOpenPrintFromArchive}
+                aria-label="Print Index Cards"
+                title="Print Index Cards"
+                className="w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
+              >
+                <IconPrinter className="w-5 h-5" stroke={1.75} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setHelpOpen(true)}
                 aria-label="MentalKasten Guide"
                 title="MentalKasten Guide"
@@ -716,11 +727,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
-                aria-label="Archive and Data settings"
-                className="inline-flex items-center justify-center gap-2 px-3 sm:px-3.5 min-h-[44px] min-w-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                aria-label="Archive & Data"
+                title="Archive & Data"
+                className="w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
               >
-                <IconAdjustmentsHorizontal className="w-4 h-4 md:hidden" stroke={1.75} aria-hidden="true" />
-                <span className="hidden sm:inline">Archive &amp; Data</span>
+                <IconDatabase className="w-5 h-5" stroke={1.75} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -732,6 +743,8 @@ export default function App() {
             <SettingsView
               notes={state.notes}
               idSettings={state.settings.idFormat}
+              activeTheme={activeTheme}
+              onSelectTheme={handleSelectTheme}
               onUpdateIdSettings={handleUpdateIdSettings}
               onMigrateExistingIds={handleMigrateExistingIds}
               onRenameTag={handleRenameTag}

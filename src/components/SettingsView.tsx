@@ -3,12 +3,14 @@ import {
   IconArrowsExchange,
   IconCheck,
   IconHash,
+  IconPalette,
   IconPencil,
   IconSearch,
   IconTag,
   IconTrash,
   IconX,
 } from '@tabler/icons-react';
+import { THEME_OPTIONS, ThemeId } from '../lib/theme';
 import {
   formatCardIdFormatLabel,
   generateFolgezettelId,
@@ -23,6 +25,8 @@ import { CardIdFormat, CardIdSettings, Note } from '../types/note';
 interface SettingsViewProps {
   notes: Note[];
   idSettings: CardIdSettings;
+  activeTheme: ThemeId;
+  onSelectTheme: (theme: ThemeId) => void;
   onUpdateIdSettings: (next: CardIdSettings) => void;
   onMigrateExistingIds: (settings: CardIdSettings) => void;
   onRenameTag: (oldTag: string, newTag: string) => void;
@@ -42,6 +46,8 @@ const PREFIX_EXAMPLES = ['A', 'MK-', 'N', 'Z-'];
 export const SettingsView: React.FC<SettingsViewProps> = ({
   notes,
   idSettings,
+  activeTheme,
+  onSelectTheme,
   onUpdateIdSettings,
   onMigrateExistingIds,
   onRenameTag,
@@ -219,9 +225,94 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           Settings
         </h1>
         <p className="text-sm text-[var(--text-secondary)]">
-          Card numbering rules and vault-wide tag organization.
+          Workspace appearance, card numbering rules, and vault-wide tag organization.
         </p>
       </header>
+
+      {/* Section 0: Appearance */}
+      <section
+        aria-labelledby="settings-appearance-heading"
+        className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xs overflow-hidden"
+      >
+        <div className="px-5 sm:px-6 py-4 border-b border-[var(--border)]/70 flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)]/70 flex items-center justify-center text-[var(--text-secondary)] shrink-0">
+            <IconPalette className="w-4 h-4" stroke={1.75} aria-hidden="true" />
+          </div>
+          <div>
+            <h2
+              id="settings-appearance-heading"
+              className="text-base font-semibold text-[var(--text-primary)]"
+            >
+              Appearance
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Color palette and surface contrast across the workspace
+            </p>
+          </div>
+        </div>
+
+        <div className="p-5 sm:p-6">
+          <div
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+            role="radiogroup"
+            aria-label="Select application theme"
+          >
+            {THEME_OPTIONS.map((theme) => {
+              const isSelected = activeTheme === theme.id;
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => onSelectTheme(theme.id)}
+                  className={`relative text-left rounded-xl p-3 border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cta-bg)] ${
+                    isSelected
+                      ? 'bg-[var(--surface)] border-[var(--cta-bg)] ring-2 ring-[var(--cta-bg)]/20 shadow-xs'
+                      : 'bg-[var(--surface-muted)]/55 border-[var(--border)] hover:border-[var(--border-strong)] hover:bg-[var(--surface)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="w-3 h-3 rounded-full border border-black/10"
+                        style={{ backgroundColor: theme.swatches.permanent }}
+                        title="Permanent"
+                      />
+                      <span
+                        className="w-3 h-3 rounded-full border border-black/10"
+                        style={{ backgroundColor: theme.swatches.literature }}
+                        title="Literature"
+                      />
+                      <span
+                        className="w-3 h-3 rounded-full border border-black/10"
+                        style={{ backgroundColor: theme.swatches.fleeting }}
+                        title="Fleeting"
+                      />
+                    </div>
+
+                    {isSelected && (
+                      <span
+                        className="w-5 h-5 rounded-full theme-cta inline-flex items-center justify-center shrink-0"
+                        aria-hidden="true"
+                      >
+                        <IconCheck className="w-3 h-3" stroke={2} />
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="text-sm font-semibold text-[var(--text-primary)] leading-tight">
+                    {theme.name}
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)] mt-0.5 leading-snug">
+                    {theme.subtitle}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
 
       {/* Section 1: Card ID Format */}
       <section

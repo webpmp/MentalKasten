@@ -33,6 +33,7 @@ import {
 } from '../lib/zettel';
 import { LinkRelationship, Note, NoteSketch, NoteType, PrintOptions } from '../types/note';
 import { MarkdownView } from './MarkdownView';
+import { paginateMarkdownContent } from './PrintSheetRenderer';
 import {
   applyMarkdownFormat,
   MarkdownFormatAction,
@@ -1156,12 +1157,43 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
                   lockedHeight ? '' : 'max-h-[55dvh]'
                 }`}
               >
-                <MarkdownView
-                  content={note.content}
-                  notesMap={notesMap}
-                  sketches={note.sketches}
-                  onNavigateNote={onNavigateNote}
-                />
+                {(() => {
+                  const previewPages = showPrintGuides
+                    ? paginateMarkdownContent(note.content, PRINT_CHAR_LIMIT)
+                    : [note.content];
+                  if (previewPages.length <= 1) {
+                    return (
+                      <MarkdownView
+                        content={note.content}
+                        notesMap={notesMap}
+                        sketches={note.sketches}
+                        onNavigateNote={onNavigateNote}
+                      />
+                    );
+                  }
+                  return previewPages.map((chunk, idx) => (
+                    <React.Fragment key={idx}>
+                      <MarkdownView
+                        content={chunk}
+                        notesMap={notesMap}
+                        sketches={idx === previewPages.length - 1 ? note.sketches : undefined}
+                        onNavigateNote={onNavigateNote}
+                      />
+                      {idx < previewPages.length - 1 && (
+                        <div
+                          aria-live="polite"
+                          className="my-3 flex items-center gap-2.5 text-[11px] font-mono tabular-nums text-[var(--text-muted)] print:hidden"
+                        >
+                          <span className="flex-1 border-t border-dashed border-[var(--border-strong)]" />
+                          <span>
+                            Continues on Card {idx + 2} ({idx + 2}/{previewPages.length})
+                          </span>
+                          <span className="flex-1 border-t border-dashed border-[var(--border-strong)]" />
+                        </div>
+                      )}
+                    </React.Fragment>
+                  ));
+                })()}
               </div>
             ) : (
               <textarea
@@ -1213,22 +1245,6 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
           />
         )}
       </div>
-
-      {/* Non-blocking Print Cut-Off Line (shown only when Print Guides is ON and content ≥ 80% of limit) */}
-      {showPrintCutoff && (
-        <div
-          aria-live="polite"
-          className="px-5 sm:px-8 py-1.5 flex items-center gap-2.5 text-[11px] font-mono tabular-nums text-[var(--text-muted)] print:hidden shrink-0"
-        >
-          <span className="flex-1 border-t border-dashed border-[var(--border-strong)]" />
-          <span className={printOverflow > 0 ? 'text-[var(--danger-fg)]' : ''}>
-            {printOverflow > 0
-              ? `Print limit (~${PRINT_CHAR_LIMIT} chars) · +${printOverflow} chars past limit`
-              : `Print limit (~${PRINT_CHAR_LIMIT} chars) · ${contentLength}/${PRINT_CHAR_LIMIT}`}
-          </span>
-          <span className="flex-1 border-t border-dashed border-[var(--border-strong)]" />
-        </div>
-      )}
 
       {/* Attached Transparent Sketches (positioned below editor for immediate toolbar access) */}
       {bodyMode !== 'sketch' && (

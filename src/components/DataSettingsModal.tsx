@@ -260,7 +260,7 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
               Archive & Data
             </h2>
             <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-              Customize appearance, print physical cards, or back up your local library.
+              Back up, import, or export your local library.
             </p>
           </div>
           <button
@@ -274,74 +274,6 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
         </div>
 
         <div className="p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-6 overflow-y-auto paper-scroll">
-          {/* Appearance / Theme Picker */}
-          <div className="space-y-2.5">
-            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-secondary)]">
-              <IconPalette className="w-4 h-4" stroke={1.75} aria-hidden="true" />
-              <span>Appearance</span>
-            </h3>
-            <div
-              className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
-              role="radiogroup"
-              aria-label="Select application theme"
-            >
-              {THEME_OPTIONS.map((theme) => {
-                const isSelected = activeTheme === theme.id;
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    onClick={() => onSelectTheme(theme.id)}
-                    className={`relative text-left rounded-xl p-3 border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cta-bg)] ${
-                      isSelected
-                        ? 'bg-[var(--surface)] border-[var(--cta-bg)] ring-2 ring-[var(--cta-bg)]/20 shadow-xs'
-                        : 'bg-[var(--surface-muted)]/55 border-[var(--border)] hover:border-[var(--border-strong)] hover:bg-[var(--surface)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 mb-2.5">
-                      {/* 3 small color dots representing Permanent, Literature, Fleeting */}
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className="w-3 h-3 rounded-full border border-black/10"
-                          style={{ backgroundColor: theme.swatches.permanent }}
-                          title="Permanent"
-                        />
-                        <span
-                          className="w-3 h-3 rounded-full border border-black/10"
-                          style={{ backgroundColor: theme.swatches.literature }}
-                          title="Literature"
-                        />
-                        <span
-                          className="w-3 h-3 rounded-full border border-black/10"
-                          style={{ backgroundColor: theme.swatches.fleeting }}
-                          title="Fleeting"
-                        />
-                      </div>
-
-                      {isSelected && (
-                        <span
-                          className="w-5 h-5 rounded-full theme-cta inline-flex items-center justify-center shrink-0"
-                          aria-hidden="true"
-                        >
-                          <IconCheck className="w-3 h-3" stroke={2} />
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="text-sm font-semibold text-[var(--text-primary)] leading-tight">
-                      {theme.name}
-                    </div>
-                    <div className="text-xs text-[var(--text-secondary)] mt-0.5 leading-snug">
-                      {theme.subtitle}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Inventory Grid */}
           <div>
             <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-2.5">
@@ -383,38 +315,6 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
               <span aria-hidden="true">·</span>
               <span>{stats.archived} archived</span>
             </div>
-          </div>
-
-          {/* Printable Hard-Copy Index Cards */}
-          <div className="space-y-2.5">
-            <h3 className="text-sm font-semibold text-[var(--text-secondary)]">
-              Physical Hard-Copy Export
-            </h3>
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenPrintModal();
-              }}
-              className="w-full inline-flex items-center justify-between gap-3 px-4 py-3.5 text-left rounded-xl bg-[var(--surface-muted)]/60 hover:bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer min-h-[56px]"
-            >
-              <span className="flex items-center gap-3">
-                <span className="w-10 h-10 rounded-full bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center shrink-0">
-                  <IconPrinter className="w-4 h-4 text-[var(--text-primary)]" stroke={1.75} aria-hidden="true" />
-                </span>
-                <span>
-                  <span className="block text-sm font-semibold text-[var(--text-primary)]">
-                    Print Cards
-                  </span>
-                  <span className="block text-xs text-[var(--text-secondary)]">
-                    US Letter / A4 2×2 cut-out sheets, 4×6&quot;, or 3×5&quot; index cards
-                  </span>
-                </span>
-              </span>
-              <span className="text-sm font-medium text-[var(--text-primary)] shrink-0">
-                Configure →
-              </span>
-            </button>
           </div>
 
           {/* Backup & Restore */}

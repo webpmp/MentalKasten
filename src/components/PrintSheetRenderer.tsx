@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import {
   IconAlertTriangle,
+  IconBrush,
   IconCircleCheck,
   IconLink,
   IconStack2,
@@ -15,6 +16,87 @@ interface PrintCardItemProps {
   notesMap: Map<string, Note>;
   options: PrintOptions;
   isPreview?: boolean;
+  pageContent?: string;
+  pageIndex?: number;
+  totalPages?: number;
+}
+
+export function getPrintCharBudget(format: PrintOptions['format']): number {
+  if (format === 'card-3x5') return 380;
+  if (format === 'sheet-4up') return 380;
+  return 580;
+}
+
+export function paginateMarkdownContent(content: string, charBudget: number): string[] {
+  const raw = (content ?? '').trim();
+  if (!raw || raw.length <= charBudget) return [raw];
+
+  const blocks = raw
+    .split(/\n{2,}/)
+    .flatMap((part) => {
+      const trimmed = part.trim();
+      if (!trimmed) return [];
+      // Always split multi-item bullet/numbered lists into individual items for clean card breaks
+      if (/^(?:[-*+]|\d+\.)\s+/m.test(trimmed)) {
+        return trimmed.split('\n').map((l) => l.trim()).filter(Boolean);
+      }
+      return [trimmed];
+    });
+
+  const pages: string[] = [];
+  let current: string[] = [];
+  let currentLen = 0;
+
+  const pushCurrent = () => {
+    if (current.length > 0) {
+      pages.push(current.join('\n\n'));
+      current = [];
+      currentLen = 0;
+    }
+  };
+
+  for (const block of blocks) {
+    const isListOrHeading = /^(?:[-*+]|\d+\.|#{1,6})\s+/.test(block);
+    const weight = block.length + (isListOrHeading ? 45 : 0);
+    // Reserve vertical space for the display title block on the first card (1/N) only
+    const pageBudget = pages.length === 0 ? Math.max(180, charBudget - 95) : charBudget;
+
+    // Fallback split if a single block exceeds the whole card budget
+    if (block.length > pageBudget) {
+      pushCurrent();
+      const sentences = block.match(/[^.!?]+[.!?]*\s*/g) ?? [block];
+      let chunk = '';
+      for (const s of sentences) {
+        if (chunk && chunk.length + s.length > charBudget) {
+          pages.push(chunk.trim());
+          chunk = s;
+        } else {
+          chunk += s;
+        }
+      }
+      if (chunk.trim()) pages.push(chunk.trim());
+      continue;
+    }
+
+    const projected = currentLen === 0 ? weight : currentLen + 16 + weight;
+    if (current.length > 0 && projected > pageBudget) {
+      // keepWithNext: avoid leaving an orphaned heading at the bottom of a card
+      let carriedHeading: string | null = null;
+      if (current.length > 1 && /^#{1,6}\s+/.test(current[current.length - 1])) {
+        carriedHeading = current.pop() ?? null;
+      }
+      pushCurrent();
+      if (carriedHeading) {
+        current.push(carriedHeading);
+        currentLen = carriedHeading.length + 45;
+      }
+    }
+    current.push(block);
+    currentLen = currentLen === 0 ? weight : currentLen + 16 + weight;
+  }
+
+  pushCurrent();
+  return pages.length > 0 ? pages : [raw];
 }
 
 const PRINT_REL_ICON: Record<
@@ -31,7 +113,7 @@ const PRINT_REL_ICON: Record<
   disagrees: IconAlertTriangle,
 };
 
-function formatContentForPrint(content: string, notesMap: Map<string, Note>): string {
+export function formatContentForPrint(content: string, notesMap: Map<string, Note>): string {
   if (!content) return '';
   return content.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_match, rawTarget, rawAlias) => {
     const target = String(rawTarget ?? '').trim();
@@ -56,7 +138,13 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
   notesMap,
   options,
   isPreview = false,
+  pageContent,
+  pageIndex = 0,
+  totalPages = 1,
 }) => {
+  const isMultiPage = totalPages > 1;
+  const isFirstPage = pageIndex === 0;
+  const isFinalPage = pageIndex === totalPages - 1;
   const backlinks = useMemo(
     () => (options.showLinks ? getBacklinks(note.id, allNotes) : []),
     [note.id, allNotes, options.showLinks]
@@ -75,8 +163,8 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
   );
 
   const printedContent = useMemo(
-    () => formatContentForPrint(note.content, notesMap),
-    [note.content, notesMap]
+    () => formatContentForPrint(pageContent ?? note.content, notesMap),
+    [pageContent, note.content, notesMap]
   );
 
   const groupedLinks = useMemo(() => {
@@ -145,10 +233,10 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
           isPreview && !isSingleCard ? 'space-y-1' : 'space-y-2'
         } flex-1 min-h-0 pb-3 overflow-hidden`}
       >
-        {/* Minimal Print Header: ID left, optional Structure icon right */}
+        {/* Minimal Print Header: ID left, optional page indicator + Structure icon right */}
         <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#111]">
           <span
-            className={`font-mono font-bold text-[#111] tabular-nums truncate ${
+            className={`flex-1 min-w-0 font-mono text-[#111] tabular-nums truncate ${
               isPreview
                 ? isSingleCard
                   ? 'text-[10.5px]'
@@ -156,29 +244,53 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
                 : 'text-[10.5pt]'
             }`}
           >
-            {note.id}
+            {isFirstPage ? (
+              <span className="font-bold">{note.id}</span>
+            ) : (
+              <>
+                <span className="font-semibold">{note.id}</span>{' '}
+                <span className="font-normal font-serif">{printedTitle}</span>
+              </>
+            )}
           </span>
-          {isStructureNote && (
-            <IconStack2
-              className="w-[15px] h-[15px] text-[#222] shrink-0"
-              stroke={1.75}
-              aria-hidden="true"
-            />
-          )}
+          <span className="inline-flex items-center gap-1.5 shrink-0 ml-2">
+            {isMultiPage && (
+              <span
+                className={`font-mono tabular-nums text-[#222] ${
+                  isPreview
+                    ? isSingleCard
+                      ? 'text-[9.5px]'
+                      : 'text-[8.5px]'
+                    : 'text-[8.5pt]'
+                }`}
+              >
+                ({pageIndex + 1}/{totalPages})
+              </span>
+            )}
+            {isStructureNote && (
+              <IconStack2
+                className="w-[15px] h-[15px] text-[#222] shrink-0"
+                stroke={1.75}
+                aria-hidden="true"
+              />
+            )}
+          </span>
         </div>
 
-        {/* Title */}
-        <h3
-          className={`font-serif font-semibold text-[#111] leading-snug ${
-            isPreview
-              ? isSingleCard
-                ? 'text-[13px]'
-                : 'text-[10.5px] line-clamp-2'
-              : 'text-[12pt]'
-          }`}
-        >
-          {printedTitle}
-        </h3>
+        {/* Title (first page only) */}
+        {isFirstPage && (
+          <h3
+            className={`font-serif font-semibold text-[#111] leading-snug ${
+              isPreview
+                ? isSingleCard
+                  ? 'text-[13px]'
+                  : 'text-[10.5px] line-clamp-2'
+                : 'text-[12pt]'
+            }`}
+          >
+            {printedTitle}
+          </h3>
+        )}
 
         {/* Optional Source Citation */}
         {options.showSource && note.source && (
@@ -213,52 +325,79 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
         </div>
       </div>
 
-      {/* Print-only cross-reference for companion sketch card(s) */}
-      {options.showAttachment && note.sketches && note.sketches.length > 0 && (
+      {/* Non-final continuation footer OR final full relationship footer */}
+      {!isFinalPage ? (
         <div
-          className={`mt-1 pt-0.5 font-mono text-[#222] shrink-0 ${
+          className={`shrink-0 static mt-auto pt-1.5 border-t border-[#111] text-right font-mono text-[#222] ${
             isPreview
               ? isSingleCard
-                ? 'text-[8.5px]'
-                : 'text-[7.5px]'
-              : 'text-[8pt]'
-          }`}
-        >
-          {note.sketches.length === 1
-            ? `See attached sketch: ${note.id} · S1`
-            : `See attached sketches: ${note.id} · S1–S${note.sketches.length}`}
-        </div>
-      )}
-
-      {/* Compact Footer: Grouped Tabler icons + comma-separated IDs (no hashtags) */}
-      {options.showLinks && (note.links.length > 0 || backlinks.length > 0) && (
-        <div
-          className={`shrink-0 static mt-auto pt-2 border-t border-[#111] flex flex-wrap items-center gap-x-4 gap-y-1 text-[#222] ${
-            isPreview
-              ? isSingleCard
-                ? 'text-[10px]'
+                ? 'text-[9.5px]'
                 : 'text-[8.5px]'
               : 'text-[8.5pt]'
           }`}
         >
-          {(['structure', 'related', 'supports', 'disagrees'] as LinkRelationship[]).map(
-            (rel) => {
-              const ids = groupedLinks[rel];
-              if (ids.length === 0) return null;
-              const Icon = PRINT_REL_ICON[rel];
-              return (
-                <span key={rel} className="inline-flex items-center gap-1.5 font-mono text-[#111]">
-                  <Icon
-                    className="w-[13.5px] h-[13.5px] text-[#222] shrink-0"
-                    stroke={1.75}
-                    aria-hidden="true"
-                  />
-                  <span>{ids.join(', ')}</span>
-                </span>
-              );
-            }
-          )}
+          → cont. on {pageIndex + 2}/{totalPages}
         </div>
+      ) : (
+        <>
+          {/* Print-only cross-reference for companion sketch card(s) */}
+          {options.showAttachment && note.sketches && note.sketches.length > 0 && (
+            <div
+              className={`mt-1 pt-0.5 inline-flex items-center gap-1.5 font-mono text-[#222] shrink-0 ${
+                isPreview
+                  ? isSingleCard
+                    ? 'text-[9.5px]'
+                    : 'text-[8.5px]'
+                  : 'text-[8.5pt]'
+              }`}
+            >
+              <IconBrush
+                className="w-[13.5px] h-[13.5px] text-[#222] shrink-0"
+                stroke={1.75}
+                aria-hidden="true"
+              />
+              <span>
+                {note.sketches.length === 1
+                  ? `Sketch: ${note.id} · S1`
+                  : `Sketches: ${note.id} · S1–S${note.sketches.length}`}
+              </span>
+            </div>
+          )}
+
+          {/* Compact Footer: Grouped Tabler icons + comma-separated IDs (no hashtags) */}
+          {options.showLinks && (note.links.length > 0 || backlinks.length > 0) && (
+            <div
+              className={`shrink-0 static mt-auto pt-2 border-t border-[#111] flex flex-wrap items-center gap-x-4 gap-y-1 text-[#222] ${
+                isPreview
+                  ? isSingleCard
+                    ? 'text-[10px]'
+                    : 'text-[8.5px]'
+                  : 'text-[8.5pt]'
+              }`}
+            >
+              {(['structure', 'related', 'supports', 'disagrees'] as LinkRelationship[]).map(
+                (rel) => {
+                  const ids = groupedLinks[rel];
+                  if (ids.length === 0) return null;
+                  const Icon = PRINT_REL_ICON[rel];
+                  return (
+                    <span
+                      key={rel}
+                      className="inline-flex items-center gap-1.5 font-mono text-[#111]"
+                    >
+                      <Icon
+                        className="w-[13.5px] h-[13.5px] text-[#222] shrink-0"
+                        stroke={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>{ids.join(', ')}</span>
+                    </span>
+                  );
+                }
+              )}
+            </div>
+          )}
+        </>
       )}
     </>
   );
@@ -300,6 +439,126 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
       }`}
     >
       {cardInner}
+    </article>
+  );
+};
+
+export const PrintSketchCardItem: React.FC<{
+  note: Note;
+  sketch: { id: string; dataUrl: string };
+  sketchIndex: number;
+  options: PrintOptions;
+  isPreview?: boolean;
+}> = ({ note, sketch, sketchIndex, options, isPreview = false }) => {
+  const isSingleCard = options.format !== 'sheet-4up';
+  const isLandscape = options.orientation === 'landscape';
+  const is3x5 = options.format === 'card-3x5';
+  const orientationPrintClass = isLandscape ? 'is-landscape' : 'is-portrait';
+  const formatPrintClass =
+    options.format === 'card-3x5'
+      ? 'is-3x5'
+      : options.format === 'card-4x6'
+      ? 'is-4x6'
+      : 'is-4up';
+  const cardAspectClass =
+    options.format === 'card-3x5'
+      ? isLandscape
+        ? 'aspect-[5/3]'
+        : 'aspect-[3/5]'
+      : options.format === 'card-4x6'
+      ? isLandscape
+        ? 'aspect-[3/2]'
+        : 'aspect-[2/3]'
+      : isLandscape
+      ? 'aspect-[3/2]'
+      : 'aspect-[3/4]';
+  const cropClass = options.showCropMarks ? 'with-crop-marks' : '';
+  const previewBorder = isSingleCard
+    ? 'border-0 shadow-sm'
+    : options.showCropMarks
+    ? 'border border-dashed border-[#666]'
+    : 'border border-[#e5e5e5]';
+  const cleanTitle = (note.title ?? '').replace(/\s*\(Structure Note\)\s*/gi, '').trim() || note.title;
+
+  const inner = (
+    <>
+      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#111] shrink-0">
+        <span
+          className={`font-mono font-bold text-[#111] tabular-nums truncate ${
+            isPreview
+              ? isSingleCard
+                ? 'text-[10.5px]'
+                : 'text-[9.5px]'
+              : 'text-[10.5pt]'
+          }`}
+        >
+          {note.id} · S{sketchIndex + 1} · {cleanTitle}
+        </span>
+        <span className="inline-flex items-center gap-1 shrink-0 font-mono text-[10px] uppercase tracking-wider text-[#222]">
+          <IconBrush className="w-[15px] h-[15px] text-[#222] shrink-0" stroke={1.75} aria-hidden="true" />
+          <span>SKETCH</span>
+        </span>
+      </div>
+
+      <div className="flex-1 min-h-0 flex items-center justify-center p-2">
+        <img
+          src={sketch.dataUrl}
+          alt={`Sketch ${sketchIndex + 1} for ${note.id}`}
+          className="w-full h-full object-contain"
+        />
+      </div>
+
+      <div
+        className={`shrink-0 static mt-auto pt-1.5 border-t border-[#111] font-mono text-[#222] ${
+          isPreview
+            ? isSingleCard
+              ? 'text-[10px]'
+              : 'text-[8.5px]'
+            : 'text-[8.5pt]'
+        }`}
+      >
+        Attachment to Note {note.id}
+      </div>
+    </>
+  );
+
+  if (isPreview) {
+    return (
+      <article
+        className={`relative bg-white text-black ${previewBorder} ${
+          isSingleCard ? `${cardAspectClass} w-full` : 'h-full min-h-0 w-full'
+        } ${
+          is3x5
+            ? isLandscape
+              ? 'max-w-[500px]'
+              : 'max-w-[300px]'
+            : isSingleCard
+            ? isLandscape
+              ? 'max-w-[600px]'
+              : 'max-w-[400px]'
+            : ''
+        } overflow-hidden rounded-none`}
+      >
+        <div
+          className={`absolute inset-0 flex flex-col justify-between overflow-hidden ${
+            is3x5 ? 'px-3.5 py-3' : !isSingleCard ? 'p-2.5' : 'p-3.5 sm:p-4'
+          }`}
+        >
+          {inner}
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      className={`print-index-card ${
+        isSingleCard ? 'print-index-card-single' : 'print-index-card-4up'
+      } ${orientationPrintClass} ${formatPrintClass} ${cardAspectClass} ${cropClass} ${
+        !isSingleCard && !options.showCropMarks ? '!border-0' : ''
+      }`}
+    >
+      {inner}
     </article>
   );
 };
@@ -348,70 +607,38 @@ export const PrintSheetPortal: React.FC<PrintSheetPortalProps> = ({
             : 'print-single-stack'
         }
       >
-        {notesToPrint.map((note) => (
-          <React.Fragment key={note.id}>
-            <PrintCardItem
-              note={note}
-              allNotes={allNotes}
-              notesMap={notesMap}
-              options={options}
-            />
-            {options.showAttachment &&
-              note.sketches?.map((sketch, idx) => {
-                const isSingleCard = options.format !== 'sheet-4up';
-                const orientationPrintClass = isLandscape ? 'is-landscape' : 'is-portrait';
-                const formatPrintClass =
-                  options.format === 'card-3x5'
-                    ? 'is-3x5'
-                    : options.format === 'card-4x6'
-                    ? 'is-4x6'
-                    : 'is-4up';
-                const cardAspectClass =
-                  options.format === 'card-3x5'
-                    ? isLandscape
-                      ? 'aspect-[5/3]'
-                      : 'aspect-[3/5]'
-                    : options.format === 'card-4x6'
-                    ? isLandscape
-                      ? 'aspect-[3/2]'
-                      : 'aspect-[2/3]'
-                    : isLandscape
-                    ? 'aspect-[3/2]'
-                    : 'aspect-[3/4]';
-                const cropClass = options.showCropMarks ? 'with-crop-marks' : '';
-                return (
-                  <article
+        {notesToPrint.map((note) => {
+          const pages = paginateMarkdownContent(
+            formatContentForPrint(note.content, notesMap),
+            getPrintCharBudget(options.format)
+          );
+          return (
+            <React.Fragment key={note.id}>
+              {pages.map((pageContent, pIdx) => (
+                <PrintCardItem
+                  key={`${note.id}-p${pIdx + 1}`}
+                  note={note}
+                  allNotes={allNotes}
+                  notesMap={notesMap}
+                  options={options}
+                  pageContent={pageContent}
+                  pageIndex={pIdx}
+                  totalPages={pages.length}
+                />
+              ))}
+              {options.showAttachment &&
+                note.sketches?.map((sketch, idx) => (
+                  <PrintSketchCardItem
                     key={`${note.id}-sketch-${sketch.id}`}
-                    className={`print-index-card ${
-                      isSingleCard ? 'print-index-card-single' : 'print-index-card-4up'
-                    } ${orientationPrintClass} ${formatPrintClass} ${cardAspectClass} ${cropClass}`}
-                  >
-                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#111] shrink-0">
-                      <span className="font-mono font-bold text-[#111] tabular-nums text-[10.5pt]">
-                        {note.id} · S{idx + 1}
-                      </span>
-                      <span className="font-serif text-[9pt] text-[#222] truncate max-w-[60%]">
-                        {(note.title ?? '').replace(/\s*\(Structure Note\)\s*/gi, '').trim() ||
-                          note.title}
-                      </span>
-                    </div>
-
-                    <div className="flex-1 min-h-0 flex items-center justify-center p-2">
-                      <img
-                        src={sketch.dataUrl}
-                        alt={`Sketch ${idx + 1} for ${note.id}`}
-                        className="max-w-full max-h-full object-contain"
-                      />
-                    </div>
-
-                    <div className="mt-1 pt-1 border-t border-[#111] font-mono text-[8pt] text-[#222] shrink-0">
-                      Sketch attachment for Note {note.id}
-                    </div>
-                  </article>
-                );
-              })}
-          </React.Fragment>
-        ))}
+                    note={note}
+                    sketch={sketch}
+                    sketchIndex={idx}
+                    options={options}
+                  />
+                ))}
+            </React.Fragment>
+          );
+        })}
       </div>
     </div>
   );

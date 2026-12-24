@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { IconPrinter, IconX } from '@tabler/icons-react';
 import {
   Note,
@@ -7,7 +7,13 @@ import {
   PrintOrientation,
   PrintScope,
 } from '../types/note';
-import { PrintCardItem } from './PrintSheetRenderer';
+import {
+  formatContentForPrint,
+  getPrintCharBudget,
+  paginateMarkdownContent,
+  PrintCardItem,
+  PrintSketchCardItem,
+} from './PrintSheetRenderer';
 
 interface PrintCardsModalProps {
   isOpen: boolean;
@@ -85,17 +91,79 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
+  const [previewPageIndex, setPreviewPageIndex] = useState(0);
+
   const notesMap = useMemo(
     () => new Map(allNotes.map((n) => [n.id, n])),
     [allNotes]
   );
 
+  const flattenedPreviewCards = useMemo(() => {
+    const budget = getPrintCharBudget(options.format);
+    const items: Array<
+      | {
+          kind: 'note';
+          note: Note;
+          pageContent: string;
+          pageIndex: number;
+          totalPages: number;
+        }
+      | {
+          kind: 'sketch';
+          note: Note;
+          sketch: { id: string; dataUrl: string };
+          sketchIndex: number;
+        }
+    > = [];
+    for (const note of notesToPrint) {
+      const pages = paginateMarkdownContent(
+        formatContentForPrint(note.content, notesMap),
+        budget
+      );
+      pages.forEach((pageContent, pageIndex) => {
+        items.push({ kind: 'note', note, pageContent, pageIndex, totalPages: pages.length });
+      });
+      if (options.showAttachment && note.sketches && note.sketches.length > 0) {
+        note.sketches.forEach((sketch, sketchIndex) => {
+          items.push({ kind: 'sketch', note, sketch, sketchIndex });
+        });
+      }
+    }
+    return items;
+  }, [notesToPrint, options.format, options.showAttachment]);
+
+  const cardsPerPage = options.format === 'sheet-4up' ? 2 : 1;
+  const totalPreviewPages = Math.max(
+    1,
+    Math.ceil(flattenedPreviewCards.length / cardsPerPage)
+  );
+  const clampedPageIndex = Math.max(0, Math.min(previewPageIndex, totalPreviewPages - 1));
+
+  useEffect(() => {
+    setPreviewPageIndex(0);
+  }, [options.scope, options.format, options.showLinks, options.showAttachment, options.showCropMarks]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onArrowKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setPreviewPageIndex((i) => Math.max(0, i - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setPreviewPageIndex((i) => Math.min(totalPreviewPages - 1, i + 1));
+      }
+    };
+    window.addEventListener('keydown', onArrowKey);
+    return () => window.removeEventListener('keydown', onArrowKey);
+  }, [isOpen, totalPreviewPages]);
+
   if (!isOpen) return null;
 
-  const previewCards =
-    options.format === 'sheet-4up'
-      ? notesToPrint.slice(0, 2)
-      : notesToPrint.slice(0, 1);
+  const pageStart = clampedPageIndex * cardsPerPage;
+  const previewCards = flattenedPreviewCards.slice(pageStart, pageStart + cardsPerPage);
 
   return (
     <div
@@ -267,13 +335,35 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
               <span className="font-medium text-[var(--text-primary)]">
                 Live Monochrome Print Preview
               </span>
-              <span className="font-mono text-xs tabular-nums">
-                {options.format === 'sheet-4up'
-                  ? `Showing ${previewCards.length} of ${notesToPrint.length} (Page 1)`
-                  : notesToPrint.length > 0
-                  ? `Card 1 of ${notesToPrint.length}`
-                  : 'No cards selected'}
-              </span>
+              <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
+                <button
+                  type="button"
+                  onClick={() => setPreviewPageIndex((i) => Math.max(0, i - 1))}
+                  disabled={clampedPageIndex === 0}
+                  aria-label="Previous preview page"
+                  className="whitespace-nowrap px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:bg-[var(--surface-muted)] disabled:opacity-35 cursor-pointer disabled:cursor-default transition-colors"
+                >
+                  ← Prev
+                </button>
+                <span className="whitespace-nowrap">
+                  {flattenedPreviewCards.length === 0
+                    ? 'No cards selected'
+                    : options.format === 'sheet-4up'
+                    ? `Page ${clampedPageIndex + 1} of ${totalPreviewPages}`
+                    : `Card ${clampedPageIndex + 1} of ${flattenedPreviewCards.length}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPreviewPageIndex((i) => Math.min(totalPreviewPages - 1, i + 1))
+                  }
+                  disabled={clampedPageIndex >= totalPreviewPages - 1}
+                  aria-label="Next preview page"
+                  className="whitespace-nowrap px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:bg-[var(--surface-muted)] disabled:opacity-35 cursor-pointer disabled:cursor-default transition-colors"
+                >
+                  Next →
+                </button>
+              </div>
             </div>
 
             <div className="flex-1 rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)] p-4 sm:p-6 flex items-start justify-center overflow-y-auto">
@@ -296,16 +386,30 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
                         : 'max-w-[680px] aspect-[8.5/11] grid-cols-1 grid-rows-2'
                     }`}
                   >
-                    {previewCards.map((card) => (
-                      <PrintCardItem
-                        key={card.id}
-                        note={card}
-                        allNotes={allNotes}
-                        notesMap={notesMap}
-                        options={options}
-                        isPreview
-                      />
-                    ))}
+                    {previewCards.map((entry) =>
+                      entry.kind === 'sketch' ? (
+                        <PrintSketchCardItem
+                          key={`${entry.note.id}-s${entry.sketchIndex + 1}`}
+                          note={entry.note}
+                          sketch={entry.sketch}
+                          sketchIndex={entry.sketchIndex}
+                          options={options}
+                          isPreview
+                        />
+                      ) : (
+                        <PrintCardItem
+                          key={`${entry.note.id}-p${entry.pageIndex + 1}`}
+                          note={entry.note}
+                          allNotes={allNotes}
+                          notesMap={notesMap}
+                          options={options}
+                          isPreview
+                          pageContent={entry.pageContent}
+                          pageIndex={entry.pageIndex}
+                          totalPages={entry.totalPages}
+                        />
+                      )
+                    )}
                   </div>
                 </div>
               ) : (
@@ -320,16 +424,30 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
                       : 'aspect-[2/3] max-w-[320px]'
                   }`}
                 >
-                  {previewCards.map((card) => (
-                    <PrintCardItem
-                      key={card.id}
-                      note={card}
-                      allNotes={allNotes}
-                      notesMap={notesMap}
-                      options={options}
-                      isPreview
-                    />
-                  ))}
+                  {previewCards.map((entry) =>
+                    entry.kind === 'sketch' ? (
+                      <PrintSketchCardItem
+                        key={`${entry.note.id}-s${entry.sketchIndex + 1}`}
+                        note={entry.note}
+                        sketch={entry.sketch}
+                        sketchIndex={entry.sketchIndex}
+                        options={options}
+                        isPreview
+                      />
+                    ) : (
+                      <PrintCardItem
+                        key={`${entry.note.id}-p${entry.pageIndex + 1}`}
+                        note={entry.note}
+                        allNotes={allNotes}
+                        notesMap={notesMap}
+                        options={options}
+                        isPreview
+                        pageContent={entry.pageContent}
+                        pageIndex={entry.pageIndex}
+                        totalPages={entry.totalPages}
+                      />
+                    )
+                  )}
                 </div>
               )}
             </div>
