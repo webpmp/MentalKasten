@@ -156,32 +156,24 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
           />
         </div>
 
-        {/* Optional Handwritten Sketch Attachments */}
-        {options.showAttachment &&
-          (note.attachment || (note.sketches && note.sketches.length > 0)) && (
-            <div className="pt-1 flex flex-wrap gap-1.5">
-              {note.attachment && (
-                <img
-                  src={note.attachment}
-                  alt={`Handwritten sketch for ${note.id}`}
-                  className={`w-auto object-contain border border-[#52525B] bg-white ${
-                    isPreview ? (isSingleCard ? 'max-h-16' : 'max-h-10') : 'max-h-[1.35in]'
-                  }`}
-                />
-              )}
-              {note.sketches?.map((sketch, idx) => (
-                <img
-                  key={sketch.id}
-                  src={sketch.dataUrl}
-                  alt={`Sketch ${idx + 1} for ${note.id}`}
-                  className={`w-auto object-contain border border-[#52525B] bg-white p-0.5 ${
-                    isPreview ? (isSingleCard ? 'max-h-16' : 'max-h-10') : 'max-h-[1.35in]'
-                  }`}
-                />
-              ))}
-            </div>
-          )}
       </div>
+
+      {/* Print-only cross-reference for companion sketch card(s) */}
+      {options.showAttachment && note.sketches && note.sketches.length > 0 && (
+        <div
+          className={`mt-1 pt-0.5 font-mono text-[#27272A] shrink-0 ${
+            isPreview
+              ? isSingleCard
+                ? 'text-[8.5px]'
+                : 'text-[7.5px]'
+              : 'text-[8pt]'
+          }`}
+        >
+          {note.sketches.length === 1
+            ? `See attached sketch: ${note.id} · S1`
+            : `See attached sketches: ${note.id} · S1–S${note.sketches.length}`}
+        </div>
+      )}
 
       {/* Compact Footer: Tags & Outgoing/Incoming Connections */}
       {((options.showTags && note.tags.length > 0) ||
@@ -298,13 +290,75 @@ export const PrintSheetPortal: React.FC<PrintSheetPortalProps> = ({
         }
       >
         {notesToPrint.map((note) => (
-          <PrintCardItem
-            key={note.id}
-            note={note}
-            allNotes={allNotes}
-            notesMap={notesMap}
-            options={options}
-          />
+          <React.Fragment key={note.id}>
+            <PrintCardItem
+              note={note}
+              allNotes={allNotes}
+              notesMap={notesMap}
+              options={options}
+            />
+            {options.showAttachment &&
+              note.sketches?.map((sketch, idx) => {
+                const isSingleCard = options.format !== 'sheet-4up';
+                const orientationPrintClass = isLandscape ? 'is-landscape' : 'is-portrait';
+                const formatPrintClass =
+                  options.format === 'card-3x5'
+                    ? 'is-3x5'
+                    : options.format === 'card-4x6'
+                    ? 'is-4x6'
+                    : 'is-4up';
+                const cardAspectClass =
+                  options.format === 'card-3x5'
+                    ? isLandscape
+                      ? 'aspect-[5/3]'
+                      : 'aspect-[3/5]'
+                    : options.format === 'card-4x6'
+                    ? isLandscape
+                      ? 'aspect-[3/2]'
+                      : 'aspect-[2/3]'
+                    : isLandscape
+                    ? 'aspect-[3/2]'
+                    : 'aspect-[3/4]';
+                const cropClass = options.showCropMarks ? 'with-crop-marks' : '';
+                const badgeClass = PRINT_TYPE_BADGE_CLASS[note.type];
+                return (
+                  <article
+                    key={`${note.id}-sketch-${sketch.id}`}
+                    className={`print-index-card ${
+                      isSingleCard ? 'print-index-card-single' : 'print-index-card-4up'
+                    } ${orientationPrintClass} ${formatPrintClass} ${cardAspectClass} ${cropClass}`}
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-black shrink-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-mono font-bold text-black tabular-nums text-[10.5pt]">
+                          {note.id} · S{idx + 1}
+                        </span>
+                        <span
+                          className={`uppercase tracking-wider font-semibold rounded-full leading-none shrink-0 text-[7.5pt] px-2 py-[2.5pt] ${badgeClass}`}
+                        >
+                          {NOTE_TYPE_META[note.type].label}
+                        </span>
+                      </div>
+                      <span className="font-serif text-[9pt] text-[#27272A] truncate max-w-[50%]">
+                        {note.title}
+                      </span>
+                    </div>
+
+                    <div className="flex-1 min-h-0 flex items-center justify-center p-2">
+                      <img
+                        src={sketch.dataUrl}
+                        alt={`Sketch ${idx + 1} for ${note.id}`}
+                        className="max-w-full max-h-full object-contain"
+                      />
+                    </div>
+
+                    <div className="mt-1 pt-1 border-t border-black font-mono text-[8pt] text-[#27272A] shrink-0">
+                      Sketch attachment for Note {note.id}
+                    </div>
+                  </article>
+                );
+              })}
+          </React.Fragment>
         ))}
       </div>
     </div>
