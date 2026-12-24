@@ -496,9 +496,9 @@ export const PrintSketchCardItem: React.FC<{
           <span className="font-semibold">{note.id}</span>{' '}
           <span className="font-normal font-serif">{cleanTitle}</span>
         </span>
-        <span className="inline-flex items-center gap-1 shrink-0 ml-2 font-mono text-[10px] uppercase tracking-wider text-[#222]">
+        <span className="inline-flex items-center gap-1 shrink-0 ml-2 font-mono text-[10px] text-[#222]">
           <IconBrush className="w-[15px] h-[15px] text-[#222] shrink-0" stroke={1.75} aria-hidden="true" />
-          <span>{totalSketches > 1 ? `Sketch ${sketchIndex + 1}` : 'Sketch'}</span>
+          {totalSketches > 1 && <span>{sketchIndex + 1}</span>}
         </span>
       </div>
 
