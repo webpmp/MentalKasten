@@ -39,7 +39,7 @@ import {
 } from './MarkdownToolbar';
 import { NoteLinkInsertMode, NoteLinkPickerSheet } from './NoteLinkPickerSheet';
 import { NoteTypeIcon } from './NoteTypeIcon';
-import { SketchCanvas } from './SketchCanvas';
+import { SketchCanvas, SketchCanvasHandle } from './SketchCanvas';
 import { SketchGallery } from './SketchGallery';
 import { WikiLinkPopover } from './WikiLinkPopover';
 import { TouchSelect, TouchSelectOption } from './TouchSelect';
@@ -161,6 +161,19 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const wikiPopoverRef = useRef<HTMLDivElement | null>(null);
   const preSketchModeRef = useRef<'preview' | 'edit'>('preview');
+  const sketchCanvasRef = useRef<SketchCanvasHandle | null>(null);
+
+  const commitSketchAndSwitch = (targetMode: 'preview' | 'edit') => {
+    if (bodyMode === 'sketch' && sketchCanvasRef.current?.hasStrokes()) {
+      const exported = sketchCanvasRef.current.exportSketch();
+      if (exported) {
+        onUpdateNote(note.id, {
+          sketches: [...(note.sketches ?? []), exported],
+        });
+      }
+    }
+    setBodyMode(targetMode);
+  };
   const previewTapRef = useRef<{
     x: number;
     y: number;
@@ -752,7 +765,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
             onClick={(e) => {
               e.stopPropagation();
               if (bodyMode === 'sketch') {
-                setBodyMode(preSketchModeRef.current);
+                commitSketchAndSwitch(preSketchModeRef.current);
               } else {
                 preSketchModeRef.current = bodyMode;
                 setBodyMode('sketch');
@@ -777,6 +790,8 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               e.stopPropagation();
               if (bodyMode === 'preview') {
                 enterEditMode('body');
+              } else if (bodyMode === 'sketch') {
+                commitSketchAndSwitch('preview');
               } else {
                 setBodyMode('preview');
               }
@@ -1098,6 +1113,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
                 className="flex-1 min-h-0 overflow-y-auto overscroll-contain paper-scroll"
               >
                 <SketchCanvas
+                  ref={sketchCanvasRef}
                   compact={compact || lockedHeight}
                   onInsertSketch={handleInsertSketch}
                   onCancel={() => setBodyMode(preSketchModeRef.current)}
