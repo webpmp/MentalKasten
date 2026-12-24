@@ -358,8 +358,8 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
               />
               <span>
                 {note.sketches.length === 1
-                  ? `Sketch: ${note.id} · S1`
-                  : `Sketches: ${note.id} · S1–S${note.sketches.length}`}
+                  ? 'See attached sketch'
+                  : 'See attached sketches'}
               </span>
             </div>
           )}
@@ -480,11 +480,12 @@ export const PrintSketchCardItem: React.FC<{
     : 'border border-[#e5e5e5]';
   const cleanTitle = (note.title ?? '').replace(/\s*\(Structure Note\)\s*/gi, '').trim() || note.title;
 
+  const totalSketches = note.sketches?.length ?? 1;
   const inner = (
     <>
       <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#111] shrink-0">
         <span
-          className={`font-mono font-bold text-[#111] tabular-nums truncate ${
+          className={`flex-1 min-w-0 font-mono text-[#111] tabular-nums truncate ${
             isPreview
               ? isSingleCard
                 ? 'text-[10.5px]'
@@ -492,11 +493,12 @@ export const PrintSketchCardItem: React.FC<{
               : 'text-[10.5pt]'
           }`}
         >
-          {note.id} · S{sketchIndex + 1} · {cleanTitle}
+          <span className="font-semibold">{note.id}</span>{' '}
+          <span className="font-normal font-serif">{cleanTitle}</span>
         </span>
-        <span className="inline-flex items-center gap-1 shrink-0 font-mono text-[10px] uppercase tracking-wider text-[#222]">
+        <span className="inline-flex items-center gap-1 shrink-0 ml-2 font-mono text-[10px] uppercase tracking-wider text-[#222]">
           <IconBrush className="w-[15px] h-[15px] text-[#222] shrink-0" stroke={1.75} aria-hidden="true" />
-          <span>SKETCH</span>
+          <span>{totalSketches > 1 ? `Sketch ${sketchIndex + 1}` : 'Sketch'}</span>
         </span>
       </div>
 
@@ -517,7 +519,7 @@ export const PrintSketchCardItem: React.FC<{
             : 'text-[8.5pt]'
         }`}
       >
-        Attachment to Note {note.id}
+        Sketch for {note.id}
       </div>
     </>
   );
