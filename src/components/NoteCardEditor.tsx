@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   IconAlertTriangle,
   IconArchive,
+  IconArrowDownLeft,
   IconArrowUpRight,
   IconBook,
   IconBrush,
@@ -9,6 +10,7 @@ import {
   IconCircleCheck,
   IconDots,
   IconEye,
+  IconFrame,
   IconHelp,
   IconLink,
   IconLinkPlus,
@@ -27,7 +29,7 @@ import {
   NOTE_TYPE_META,
   RELATIONSHIP_META,
 } from '../lib/zettel';
-import { LinkRelationship, Note, NoteSketch, NoteType } from '../types/note';
+import { LinkRelationship, Note, NoteSketch, NoteType, PrintOptions } from '../types/note';
 import { MarkdownView } from './MarkdownView';
 import {
   applyMarkdownFormat,
@@ -57,6 +59,9 @@ interface NoteCardEditorProps {
   lockedHeight?: boolean;
   /** When provided, tapping the Tags & Connections footer opens an external sheet instead of expanding inline */
   onOpenMetadataSheet?: () => void;
+  showPrintGuides?: boolean;
+  onTogglePrintGuides?: () => void;
+  printOptions?: Pick<PrintOptions, 'showTags' | 'showLinks' | 'showSource' | 'showAttachment'>;
 }
 
 interface WikiPickerState {
@@ -121,6 +126,9 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
   compact = false,
   lockedHeight = false,
   onOpenMetadataSheet,
+  showPrintGuides = false,
+  onTogglePrintGuides,
+  printOptions,
 }) => {
   const [bodyMode, setBodyMode] = useState<CardBodyMode>('preview');
   const [isBodyFocused, setIsBodyFocused] = useState(false);
@@ -605,6 +613,10 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
 
   const handleAddTag = (e: React.FormEvent) => {
     e.preventDefault();
+    if (note.tags.length >= 3) {
+      setTagDraft('');
+      return;
+    }
     const cleaned = tagDraft
       .trim()
       .toLowerCase()
@@ -642,17 +654,34 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
     });
   };
 
-  const footerSummary = useMemo(() => {
-    const tagCount = note.tags.length;
-    if (tagCount === 0 && totalConnections === 0) {
-      return 'Tags & connections';
+  const PRINT_CHAR_LIMIT = 500;
+  const contentLength = note.content.length;
+  const showPrintCutoff =
+    showPrintGuides && contentLength >= Math.floor(PRINT_CHAR_LIMIT * 0.8);
+  const printOverflow = contentLength - PRINT_CHAR_LIMIT;
+
+  const relationshipCounts = useMemo(() => {
+    const counts: Record<LinkRelationship, number> = {
+      supports: 0,
+      disagrees: 0,
+      structure: 0,
+      related: 0,
+    };
+    for (const l of note.links) {
+      if (l.relationship in counts) counts[l.relationship] += 1;
     }
-    const tagText = `${tagCount} ${tagCount === 1 ? 'tag' : 'tags'}`;
-    const connText = `${totalConnections} ${
-      totalConnections === 1 ? 'connection' : 'connections'
-    }`;
-    return `${tagText} · ${connText}`;
-  }, [note.tags.length, totalConnections]);
+    for (const b of backlinks) {
+      if (b.relationship in counts) counts[b.relationship] += 1;
+    }
+    return counts;
+  }, [note.links, backlinks]);
+
+  const hasDirCounts = note.links.length > 0 || backlinks.length > 0;
+  const hasRelCounts =
+    relationshipCounts.structure > 0 ||
+    relationshipCounts.related > 0 ||
+    relationshipCounts.supports > 0 ||
+    relationshipCounts.disagrees > 0;
 
   return (
     <article
@@ -797,6 +826,37 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
                         aria-hidden="true"
                       />
                       <span>Distill to Permanent</span>
+                    </button>
+                  )}
+
+                  {onTogglePrintGuides && (
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={showPrintGuides}
+                      onClick={() => {
+                        onTogglePrintGuides();
+                        setMoreMenuOpen(false);
+                      }}
+                      className="w-full px-4 min-h-[44px] flex items-center justify-between gap-3 text-left text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-3">
+                        <IconFrame
+                          className="w-4 h-4 text-[var(--text-secondary)] shrink-0"
+                          stroke={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>Print Guides</span>
+                      </span>
+                      <span
+                        className={`text-xs font-mono ${
+                          showPrintGuides
+                            ? 'text-[var(--perm-accent)] font-semibold'
+                            : 'text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {showPrintGuides ? 'ON' : 'OFF'}
+                      </span>
                     </button>
                   )}
 
@@ -1092,21 +1152,6 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               />
             )}
           </div>
-
-          {/* Attached Transparent Sketches (Tap to Zoom, Subtle Remove in Edit Mode) */}
-          {bodyMode !== 'sketch' && (
-            <SketchGallery
-              sketches={note.sketches}
-              legacyAttachment={note.attachment}
-              noteTitle={note.title || undefined}
-              editable={bodyMode === 'edit'}
-              compact={lockedHeight}
-              onRemoveSketch={handleRemoveSketch}
-              onRemoveLegacyAttachment={() =>
-                onUpdateNote(note.id, { attachment: undefined })
-              }
-            />
-          )}
         </div>
 
         {/* [[ Wikilink Autocomplete Popover (anchored cleanly above toolbar, never clipped) */}
@@ -1130,9 +1175,42 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
         )}
       </div>
 
+      {/* Non-blocking Print Cut-Off Line (shown only when Print Guides is ON and content ≥ 80% of limit) */}
+      {showPrintCutoff && (
+        <div
+          aria-live="polite"
+          className="px-5 sm:px-8 py-1.5 flex items-center gap-2.5 text-[11px] font-mono tabular-nums text-[var(--text-muted)] print:hidden shrink-0"
+        >
+          <span className="flex-1 border-t border-dashed border-[var(--border-strong)]" />
+          <span className={printOverflow > 0 ? 'text-[var(--danger-fg)]' : ''}>
+            {printOverflow > 0
+              ? `Print limit (~${PRINT_CHAR_LIMIT} chars) · +${printOverflow} chars past limit`
+              : `Print limit (~${PRINT_CHAR_LIMIT} chars) · ${contentLength}/${PRINT_CHAR_LIMIT}`}
+          </span>
+          <span className="flex-1 border-t border-dashed border-[var(--border-strong)]" />
+        </div>
+      )}
+
       {/* Touch-Friendly Markdown Formatting Toolbar (visible while editing body or using link picker) */}
       {bodyMode === 'edit' && (isBodyFocused || wikiPicker !== null) && (
         <MarkdownToolbar onFormat={handleMarkdownFormat} className="shrink-0" />
+      )}
+
+      {/* Attached Transparent Sketches (positioned below formatting toolbar for immediate toolbar access) */}
+      {bodyMode !== 'sketch' && (
+        <div className="px-5 sm:px-8 pb-3 shrink-0 empty:hidden">
+          <SketchGallery
+            sketches={note.sketches}
+            legacyAttachment={note.attachment}
+            noteTitle={note.title || undefined}
+            editable={bodyMode === 'edit'}
+            compact={lockedHeight}
+            onRemoveSketch={handleRemoveSketch}
+            onRemoveLegacyAttachment={() =>
+              onUpdateNote(note.id, { attachment: undefined })
+            }
+          />
+        </div>
       )}
 
       {/* Metadata Footer Bar: opens Overlay Sheet in Rolodex, or expands inline in Slip Box */}
@@ -1150,14 +1228,99 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
           aria-expanded={onOpenMetadataSheet ? undefined : metadataOpen}
           className="w-full px-5 sm:px-8 min-h-[52px] flex items-center justify-between gap-3 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]/60 transition-colors cursor-pointer"
         >
-          <span className="tabular-nums truncate">{footerSummary}</span>
-          <IconChevronRight
-            className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-              !onOpenMetadataSheet && metadataOpen ? 'rotate-90' : ''
-            }`}
-            stroke={1.75}
-            aria-hidden="true"
-          />
+          {/* Left: Actual tags (up to 3 + subtle +N for legacy notes) */}
+          <div className="flex items-center gap-2 min-w-0 font-mono text-xs text-[var(--text-muted)] truncate">
+            {note.tags.length === 0 ? (
+              <span className="font-sans text-xs text-[var(--text-muted)]">Add tags</span>
+            ) : (
+              <>
+                {note.tags.slice(0, 3).map((tag) => (
+                  <span key={tag} className="truncate">
+                    #{tag}
+                  </span>
+                ))}
+                {note.tags.length > 3 && (
+                  <span className="shrink-0 text-[var(--text-muted)]/80">
+                    +{note.tags.length - 3}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Right: Quiet non-zero connection icons + trailing chevron */}
+          <div className="flex items-center gap-2.5 shrink-0 text-xs font-mono tabular-nums text-[var(--text-secondary)]">
+            {note.links.length > 0 && (
+              <span
+                className="inline-flex items-center gap-1"
+                title={`${note.links.length} outgoing`}
+                aria-label={`${note.links.length} outgoing links`}
+              >
+                <IconArrowUpRight className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
+                <span>{note.links.length}</span>
+              </span>
+            )}
+            {backlinks.length > 0 && (
+              <span
+                className="inline-flex items-center gap-1"
+                title={`${backlinks.length} backlinks`}
+                aria-label={`${backlinks.length} backlinks`}
+              >
+                <IconArrowDownLeft className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
+                <span>{backlinks.length}</span>
+              </span>
+            )}
+            {hasDirCounts && hasRelCounts && (
+              <span className="w-px h-3.5 bg-[var(--border)]" aria-hidden="true" />
+            )}
+            {relationshipCounts.structure > 0 && (
+              <span
+                className="inline-flex items-center gap-1"
+                title={`${relationshipCounts.structure} structure`}
+                aria-label={`${relationshipCounts.structure} structure connections`}
+              >
+                <IconStack2 className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
+                <span>{relationshipCounts.structure}</span>
+              </span>
+            )}
+            {relationshipCounts.related > 0 && (
+              <span
+                className="inline-flex items-center gap-1"
+                title={`${relationshipCounts.related} related`}
+                aria-label={`${relationshipCounts.related} related connections`}
+              >
+                <IconLink className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
+                <span>{relationshipCounts.related}</span>
+              </span>
+            )}
+            {relationshipCounts.supports > 0 && (
+              <span
+                className="inline-flex items-center gap-1"
+                title={`${relationshipCounts.supports} supports`}
+                aria-label={`${relationshipCounts.supports} supporting connections`}
+              >
+                <IconCircleCheck className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
+                <span>{relationshipCounts.supports}</span>
+              </span>
+            )}
+            {relationshipCounts.disagrees > 0 && (
+              <span
+                className="inline-flex items-center gap-1"
+                title={`${relationshipCounts.disagrees} disagrees`}
+                aria-label={`${relationshipCounts.disagrees} disagreeing connections`}
+              >
+                <IconAlertTriangle className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
+                <span>{relationshipCounts.disagrees}</span>
+              </span>
+            )}
+            <IconChevronRight
+              className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+                !onOpenMetadataSheet && metadataOpen ? 'rotate-90' : ''
+              }`}
+              stroke={1.75}
+              aria-hidden="true"
+            />
+          </div>
         </button>
 
         {!onOpenMetadataSheet && metadataOpen && (
@@ -1182,15 +1345,21 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
                     </button>
                   </span>
                 ))}
-                <form onSubmit={handleAddTag} className="inline-flex items-center">
-                  <input
-                    type="text"
-                    value={tagDraft}
-                    onChange={(e) => setTagDraft(e.target.value)}
-                    placeholder="+ Add tag"
-                    className="w-36 min-h-[44px] bg-[var(--surface)] border border-dashed border-[var(--border-strong)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] px-3.5 rounded-full focus:outline-none focus:border-[var(--text-primary)] focus:w-44 transition-all"
-                  />
-                </form>
+                {note.tags.length < 3 ? (
+                  <form onSubmit={handleAddTag} className="inline-flex items-center">
+                    <input
+                      type="text"
+                      value={tagDraft}
+                      onChange={(e) => setTagDraft(e.target.value)}
+                      placeholder="+ Add tag"
+                      className="w-36 min-h-[44px] bg-[var(--surface)] border border-dashed border-[var(--border-strong)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] px-3.5 rounded-full focus:outline-none focus:border-[var(--text-primary)] focus:w-44 transition-all"
+                    />
+                  </form>
+                ) : (
+                  <span className="text-xs text-[var(--text-muted)] px-2">
+                    Max 3 tags per note
+                  </span>
+                )}
               </div>
             </div>
 

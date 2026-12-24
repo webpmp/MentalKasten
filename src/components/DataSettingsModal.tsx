@@ -377,7 +377,7 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
               </div>
             </dl>
             <div className="mt-2.5 flex items-center gap-2 text-xs text-[var(--text-secondary)] tabular-nums px-0.5">
-              <span>{stats.total} total cards</span>
+              <span>{stats.total} total notes</span>
               <span aria-hidden="true">·</span>
               <span>{stats.links} typed links</span>
               <span aria-hidden="true">·</span>

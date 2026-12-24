@@ -142,7 +142,7 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
         {/* Content: Options Left + Live Mini Preview Right */}
         <div className="flex-1 overflow-y-auto paper-scroll p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* LEFT: Print Configuration */}
-          <div className="lg:col-span-5 space-y-5">
+          <div className="order-2 lg:order-1 lg:col-span-5 space-y-5">
             {/* Scope Selector */}
             <div className="space-y-2">
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -288,7 +288,7 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
           </div>
 
           {/* RIGHT: Live Physical Print Preview (Strict Monochrome Output) */}
-          <div className="lg:col-span-7 flex flex-col">
+          <div className="order-1 lg:order-2 lg:col-span-7 flex flex-col sticky top-0 z-10 bg-[var(--surface)] pb-4 border-b border-[var(--border)]/70 lg:static lg:border-b-0 lg:pb-0">
             <div className="flex items-center justify-between text-sm text-[var(--text-secondary)] mb-2.5">
               <span className="font-medium text-[var(--text-primary)]">
                 Live Monochrome Print Preview
@@ -302,7 +302,7 @@ export const PrintCardsModal: React.FC<PrintCardsModalProps> = ({
               </span>
             </div>
 
-            <div className="flex-1 rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)] p-4 sm:p-5 flex items-center justify-center min-h-[340px]">
+            <div className="flex-1 rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)] p-3 sm:p-5 flex items-center justify-center max-h-[38dvh] lg:max-h-none min-h-[220px] lg:min-h-[340px] overflow-hidden">
               {notesToPrint.length === 0 ? (
                 <p className="text-sm text-[var(--text-secondary)] text-center max-w-xs">
                   No cards match the selected print scope. Choose a different scope on the left.

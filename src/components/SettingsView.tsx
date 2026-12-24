@@ -238,7 +238,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 id="settings-id-format-heading"
                 className="text-base font-semibold text-[var(--text-primary)]"
               >
-                Card ID Format
+                Note ID Format
               </h2>
               <p className="text-xs text-[var(--text-secondary)]">
                 Applied automatically to newly created cards
@@ -385,7 +385,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     id="migrate-ids-heading"
                     className="text-sm font-semibold text-[var(--text-primary)]"
                   >
-                    Migrate existing card IDs?
+                    Migrate existing note IDs?
                   </h3>
                   <p className="text-xs sm:text-sm leading-relaxed text-[var(--text-secondary)]">
                     You switched to{' '}
@@ -418,7 +418,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }}
                   className="px-5 min-h-[44px] rounded-full text-sm font-medium theme-cta transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Migrate {notes.length} {notes.length === 1 ? 'card' : 'cards'}
+                  Migrate {notes.length} {notes.length === 1 ? 'note' : 'notes'}
                 </button>
               </div>
             </div>

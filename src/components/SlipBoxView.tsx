@@ -27,7 +27,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { getBacklinks, NOTE_TYPE_META, sortNotesForDeck } from '../lib/zettel';
-import { LinkRelationship, Note, NoteType, SlipBoxFilter } from '../types/note';
+import { LinkRelationship, Note, NoteType, PrintOptions, SlipBoxFilter } from '../types/note';
 import { NoteCardEditor } from './NoteCardEditor';
 import { NoteTypeIcon } from './NoteTypeIcon';
 import { TouchSelect } from './TouchSelect';
@@ -122,6 +122,9 @@ interface SlipBoxViewProps {
   onOpenCapture: (defaultType?: NoteType) => void;
   onPrintSingleCard: (noteId: string) => void;
   onOpenHelp: () => void;
+  showPrintGuides?: boolean;
+  onTogglePrintGuides?: () => void;
+  printOptions?: Pick<PrintOptions, 'showTags' | 'showLinks' | 'showSource' | 'showAttachment'>;
 }
 
 interface SortableSlipRowProps {
@@ -277,6 +280,9 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
   onOpenCapture,
   onPrintSingleCard,
   onOpenHelp,
+  showPrintGuides = false,
+  onTogglePrintGuides,
+  printOptions,
 }) => {
   const [editorSheetOpen, setEditorSheetOpen] = useState(false);
   const [sortBy, setSortBy] = useState<SlipBoxSort>(() => loadSavedSlipBoxSort());
@@ -521,6 +527,9 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                         onPrintSingleCard(id);
                       }}
                       onOpenHelp={onOpenHelp}
+                      showPrintGuides={showPrintGuides}
+                      onTogglePrintGuides={onTogglePrintGuides}
+                      printOptions={printOptions}
                     />
                   </div>
                 </motion.div>

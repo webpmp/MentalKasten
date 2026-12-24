@@ -7,6 +7,7 @@ import {
   IconCopy,
   IconDownload,
   IconEye,
+  IconFilePlus,
   IconGitBranch,
   IconGripVertical,
   IconLink,
@@ -29,6 +30,7 @@ import {
   Note,
   NoteSketch,
   NoteType,
+  PrintOptions,
   WorkbenchDraft,
 } from '../types/note';
 import { MarkdownView } from './MarkdownView';
@@ -47,7 +49,10 @@ interface WorkbenchViewProps {
   noteOrder: string[];
   draft: WorkbenchDraft;
   onUpdateDraft: (patch: Partial<WorkbenchDraft>) => void;
+  onSaveDraftAsCard: () => void;
   onInspectNoteInSlipBox: (noteId: string) => void;
+  showPrintGuides?: boolean;
+  printOptions?: Pick<PrintOptions, 'showTags' | 'showLinks' | 'showSource' | 'showAttachment'>;
 }
 
 const RELATIONSHIP_ICON: Record<
@@ -75,17 +80,31 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   noteOrder,
   draft,
   onUpdateDraft,
+  onSaveDraftAsCard,
   onInspectNoteInSlipBox,
+  showPrintGuides = false,
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<'cluster' | 'all'>('cluster');
   const [searchQuery, setSearchQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | NoteType>('all');
-  const [isPreview, setIsPreview] = useState(false);
+  const [isPreview, setIsPreview] = useState(true);
   const [isSketching, setIsSketching] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving'>('saved');
+  const isFirstDraftRender = useRef(true);
+
+  useEffect(() => {
+    if (isFirstDraftRender.current) {
+      isFirstDraftRender.current = false;
+      return;
+    }
+    setSaveStatus('saving');
+    const timer = window.setTimeout(() => setSaveStatus('saved'), 650);
+    return () => window.clearTimeout(timer);
+  }, [draft.title, draft.content, draft.sketches]);
   const [justInsertedId, setJustInsertedId] = useState<string | null>(null);
   const [outlineJustInserted, setOutlineJustInserted] = useState(false);
   const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null);
@@ -560,6 +579,12 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               ·
             </span>
+            <span className="text-[var(--text-secondary)]">
+              {saveStatus === 'saving' ? 'Saving...' : 'Saved'}
+            </span>
+            <span className="text-[var(--border-strong)]" aria-hidden="true">
+              ·
+            </span>
             <span>{wordCount} words</span>
             <span
               className="hidden sm:inline text-[var(--border-strong)]"
@@ -595,10 +620,10 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
               aria-pressed={isSketching}
               aria-label="Draw a sketch or diagram"
               title="Draw a sketch or diagram"
-              className={`inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] min-w-[44px] text-sm font-medium rounded-full border transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] min-w-[44px] text-sm font-medium rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
                 isSketching
-                  ? 'theme-cta border-transparent'
-                  : 'bg-[var(--surface)] text-[var(--text-primary)] border-[var(--border)] hover:bg-[var(--surface-muted)] shadow-2xs'
+                  ? 'theme-cta'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
               }`}
             >
               <IconBrush className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
@@ -616,7 +641,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
               {isPreview ? (
                 <>
                   <IconPencil className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-                  <span>Write</span>
+                  <span>Edit</span>
                 </>
               ) : (
                 <>
@@ -628,34 +653,13 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
 
             <button
               type="button"
-              onClick={handleCopyMarkdown}
-              className="inline-flex items-center gap-1.5 px-3 min-h-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+              onClick={onSaveDraftAsCard}
+              disabled={!draft.title.trim() && !draft.content.trim()}
+              title="Save draft as a new Permanent note in Slip Box"
+              className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] text-sm font-medium rounded-full border border-[color-mix(in_srgb,var(--perm-accent)_28%,var(--border))] bg-[color-mix(in_srgb,var(--perm-accent)_12%,var(--surface))] hover:bg-[color-mix(in_srgb,var(--perm-accent)_18%,var(--surface))] text-[var(--perm-accent)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              {copied ? (
-                <>
-                  <IconCheck
-                    className="w-4 h-4 shrink-0"
-                    stroke={1.75}
-                    style={{ color: 'var(--rel-supports)' }}
-                    aria-hidden="true"
-                  />
-                  <span style={{ color: 'var(--rel-supports)' }}>Copied</span>
-                </>
-              ) : (
-                <>
-                  <IconCopy className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-                  <span className="hidden sm:inline">Copy MD</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadMarkdown}
-              className="inline-flex items-center gap-1.5 px-3 min-h-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <IconDownload className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-              <span className="hidden sm:inline">Export .md</span>
+              <IconFilePlus className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
+              <span>Save Note</span>
             </button>
 
             {confirmClear ? (
@@ -756,18 +760,6 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 className="w-full flex-1 min-h-[380px] bg-transparent resize-none text-base sm:text-[17px] leading-relaxed text-[var(--text-primary)]/90 placeholder:text-[var(--text-muted)] focus:outline-none paper-scroll"
               />
 
-              {/* Attached Transparent Sketches beneath Draft Prose */}
-              {draft.sketches && draft.sketches.length > 0 && (
-                <div className="mt-5 pt-4 border-t border-[var(--border)]/60">
-                  <SketchGallery
-                    sketches={draft.sketches}
-                    noteTitle={draft.title.trim() || 'Workbench Draft'}
-                    editable
-                    onRemoveSketch={handleRemoveSketch}
-                  />
-                </div>
-              )}
-
               {/* [[ Wikilink Autocomplete Popover */}
               {wikiPicker !== null && (
                 <WikiLinkPopover
@@ -789,9 +781,37 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           )}
         </div>
 
+        {/* Non-blocking Print Cut-Off Line (shown only when Print Guides is ON and draft ≥ 80% of limit) */}
+        {showPrintGuides && draft.content.length >= 400 && (
+          <div
+            aria-live="polite"
+            className="px-5 sm:px-10 py-1.5 flex items-center gap-2.5 text-[11px] font-mono tabular-nums text-[var(--text-muted)] print:hidden shrink-0"
+          >
+            <span className="flex-1 border-t border-dashed border-[var(--border-strong)]" />
+            <span className={draft.content.length > 500 ? 'text-[var(--danger-fg)]' : ''}>
+              {draft.content.length > 500
+                ? `Print limit (~500 chars) · +${draft.content.length - 500} chars past limit`
+                : `Print limit (~500 chars) · ${draft.content.length}/500`}
+            </span>
+            <span className="flex-1 border-t border-dashed border-[var(--border-strong)]" />
+          </div>
+        )}
+
         {/* Touch-Friendly Markdown Formatting Toolbar (visible while drafting or using link picker) */}
         {!isPreview && !isSketching && (isDraftFocused || wikiPicker !== null) && (
           <MarkdownToolbar onFormat={handleDraftMarkdownFormat} />
+        )}
+
+        {/* Attached Transparent Sketches beneath Formatting Toolbar */}
+        {!isPreview && !isSketching && draft.sketches && draft.sketches.length > 0 && (
+          <div className="px-5 sm:px-10 pb-6 pt-4 border-t border-[var(--border)]/60">
+            <SketchGallery
+              sketches={draft.sketches}
+              noteTitle={draft.title.trim() || 'Workbench Draft'}
+              editable
+              onRemoveSketch={handleRemoveSketch}
+            />
+          </div>
         )}
       </div>
 
@@ -881,7 +901,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                       <span className="text-xs font-medium text-[var(--text-secondary)]">
                         {cluster.neighbors.length === 0
                           ? '1 card in focus'
-                          : `${cluster.neighbors.length + 1} cards in cluster`}
+                          : `${cluster.neighbors.length + 1} notes in cluster`}
                       </span>
                       <button
                         type="button"

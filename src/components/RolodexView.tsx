@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  IconCheck,
   IconChevronDown,
-  IconChevronUp,
   IconPlus,
   IconRotate,
   IconSearch,
+  IconX,
 } from '@tabler/icons-react';
 import { sortNotesForDeck } from '../lib/zettel';
-import { LinkRelationship, Note, NoteType } from '../types/note';
+import { LinkRelationship, Note, NoteType, PrintOptions } from '../types/note';
 import { NoteCardEditor } from './NoteCardEditor';
 import { NoteTypeIcon } from './NoteTypeIcon';
 import { RolodexScrubber } from './RolodexScrubber';
@@ -33,6 +34,9 @@ interface RolodexViewProps {
   onOpenCapture: (defaultType?: NoteType) => void;
   onPrintSingleCard: (noteId: string) => void;
   onOpenHelp: () => void;
+  showPrintGuides?: boolean;
+  onTogglePrintGuides?: () => void;
+  printOptions?: Pick<PrintOptions, 'showTags' | 'showLinks' | 'showSource' | 'showAttachment'>;
 }
 
 const FILTER_OPTIONS: Array<{ value: 'all' | NoteType; label: string }> = [
@@ -40,6 +44,19 @@ const FILTER_OPTIONS: Array<{ value: 'all' | NoteType; label: string }> = [
   { value: 'fleeting', label: 'Fleeting' },
   { value: 'literature', label: 'Literature' },
   { value: 'permanent', label: 'Permanent' },
+];
+
+type SearchScope = 'all' | 'tags' | 'titles' | 'content';
+
+const SEARCH_SCOPE_OPTIONS: Array<{
+  value: SearchScope;
+  label: string;
+  placeholder: string;
+}> = [
+  { value: 'all', label: 'All', placeholder: 'Search notes or #tags...' },
+  { value: 'tags', label: 'Tags', placeholder: 'Search #tags...' },
+  { value: 'titles', label: 'Titles', placeholder: 'Search titles...' },
+  { value: 'content', label: 'Content', placeholder: 'Search content...' },
 ];
 
 const STAGE_PERSPECTIVE = 1400;
@@ -156,6 +173,9 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
   onOpenCapture,
   onPrintSingleCard,
   onOpenHelp,
+  showPrintGuides = false,
+  onTogglePrintGuides,
+  printOptions,
 }) => {
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
@@ -165,6 +185,29 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
   const [liveDragY, setLiveDragY] = useState<number>(0);
   const [isScrubbing, setIsScrubbing] = useState<boolean>(false);
   const [isMetadataSheetOpen, setIsMetadataSheetOpen] = useState<boolean>(false);
+  const [searchScope, setSearchScope] = useState<SearchScope>('all');
+  const [scopeMenuOpen, setScopeMenuOpen] = useState<boolean>(false);
+  const scopeMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!scopeMenuOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (scopeMenuRef.current && !scopeMenuRef.current.contains(e.target as Node)) {
+        setScopeMenuOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setScopeMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [scopeMenuOpen]);
 
   const isWheelLocked = isMetadataSheetOpen || hasOpenModal;
 
@@ -193,18 +236,40 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
       rolodexFilter === 'all'
         ? active
         : active.filter((n) => n.type === rolodexFilter);
-    const q = searchQuery.trim().toLowerCase();
-    const filtered = !q
-      ? byType
-      : byType.filter(
-          (n) =>
-            n.id.toLowerCase().includes(q) ||
-            n.title.toLowerCase().includes(q) ||
-            n.content.toLowerCase().includes(q) ||
-            n.tags.some((t) => t.toLowerCase().includes(q))
-        );
+    const tokens = searchQuery
+      .trim()
+      .split(/\s+/)
+      .map((t) => t.replace(/^#+/, '').toLowerCase())
+      .filter(Boolean);
+    const filtered =
+      tokens.length === 0
+        ? byType
+        : byType.filter((n) => {
+            const idStr = String(n.id ?? '').toLowerCase();
+            const titleStr = String(n.title ?? '').toLowerCase();
+            const contentStr = String(n.content ?? '').toLowerCase();
+            const tagsList = (n.tags ?? []).map((t) => String(t).toLowerCase());
+
+            return tokens.every((tok) => {
+              if (searchScope === 'tags') {
+                return tagsList.some((tag) => tag.includes(tok));
+              }
+              if (searchScope === 'titles') {
+                return titleStr.includes(tok);
+              }
+              if (searchScope === 'content') {
+                return contentStr.includes(tok);
+              }
+              return (
+                idStr.includes(tok) ||
+                titleStr.includes(tok) ||
+                contentStr.includes(tok) ||
+                tagsList.some((tag) => tag.includes(tok))
+              );
+            });
+          });
     return sortNotesForDeck(filtered, noteOrder);
-  }, [notes, noteOrder, rolodexFilter, searchQuery]);
+  }, [notes, noteOrder, rolodexFilter, searchQuery, searchScope]);
 
   const activeIndex = useMemo(() => {
     if (deck.length === 0) return -1;
@@ -235,10 +300,17 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
     return () => observer.disconnect();
   }, [activeNote?.id]);
 
-  // Track spin direction whenever activeIndex changes
+  // Track spin direction whenever activeIndex changes, and clamp ref when deck shrinks
   useEffect(() => {
-    if (deck.length <= 1 || activeIndex < 0) return;
-    const prev = prevIndexRef.current;
+    if (deck.length === 0) {
+      prevIndexRef.current = 0;
+      return;
+    }
+    if (deck.length <= 1 || activeIndex < 0) {
+      prevIndexRef.current = Math.max(0, Math.min(activeIndex, deck.length - 1));
+      return;
+    }
+    const prev = Math.max(0, Math.min(prevIndexRef.current, deck.length - 1));
     if (prev !== activeIndex) {
       const forwardDist = (activeIndex - prev + deck.length) % deck.length;
       const backwardDist = (prev - activeIndex + deck.length) % deck.length;
@@ -409,16 +481,18 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
     const lowerCandidates: Array<{ note: Note; offset: number; deckIdx: number }> = [];
 
     for (let dist = 1; dist <= maxPerSide; dist += 1) {
-      const prevIdx = (activeIndex - dist + deck.length) % deck.length;
+      const prevIdx = (((activeIndex - dist) % deck.length) + deck.length) % deck.length;
       const nextIdx = (activeIndex + dist) % deck.length;
+      const prevNote = deck[prevIdx];
+      const nextNote = deck[nextIdx];
 
-      if (!seen.has(deck[prevIdx].id)) {
-        seen.add(deck[prevIdx].id);
-        upperCandidates.push({ note: deck[prevIdx], offset: -dist, deckIdx: prevIdx });
+      if (prevNote && !seen.has(prevNote.id)) {
+        seen.add(prevNote.id);
+        upperCandidates.push({ note: prevNote, offset: -dist, deckIdx: prevIdx });
       }
-      if (!seen.has(deck[nextIdx].id)) {
-        seen.add(deck[nextIdx].id);
-        lowerCandidates.push({ note: deck[nextIdx], offset: dist, deckIdx: nextIdx });
+      if (nextNote && !seen.has(nextNote.id)) {
+        seen.add(nextNote.id);
+        lowerCandidates.push({ note: nextNote, offset: dist, deckIdx: nextIdx });
       }
     }
 
@@ -448,7 +522,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
       {/* Calm Touch-Sized Filter & Search Toolbar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 sm:pb-4">
         <div
-          className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] overflow-x-auto no-scrollbar max-w-full"
+          className="inline-flex items-center gap-1 p-1 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] overflow-x-auto no-scrollbar max-w-full shrink-0"
           role="tablist"
           aria-label="Filter deck by note type"
         >
@@ -479,9 +553,9 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
         <div
           className={`${
             showMobileSearch ? 'flex' : 'hidden md:flex'
-          } items-center gap-3 flex-1 md:flex-initial justify-end`}
+          } items-center gap-2 flex-1 md:flex-initial justify-end`}
         >
-          <div className="relative flex-1 md:w-64">
+          <div className="relative flex-1 md:w-80 flex items-center bg-[var(--surface)] border border-[var(--border)] rounded-full focus-within:border-[var(--border-strong)] transition-shadow min-h-[44px]">
             <IconSearch
               className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               stroke={1.75}
@@ -491,13 +565,84 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search cards..."
-              className="w-full pl-10 pr-4 min-h-[44px] text-sm bg-[var(--surface)] border border-[var(--border)] rounded-full text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--border-strong)] transition-shadow"
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && searchQuery) {
+                  e.preventDefault();
+                  onSearchChange('');
+                }
+              }}
+              placeholder={
+                SEARCH_SCOPE_OPTIONS.find((o) => o.value === searchScope)?.placeholder ??
+                'Search notes or #tags...'
+              }
+              className="w-full min-w-0 flex-1 pl-10 pr-2 min-h-[44px] text-sm bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
-          </div>
 
-          <div className="hidden md:flex items-center min-h-[44px] text-sm text-[var(--text-secondary)] font-mono tabular-nums whitespace-nowrap px-3.5 rounded-full bg-[var(--surface)] border border-[var(--border)]">
-            {deck.length > 0 ? `${activeIndex + 1} / ${deck.length}` : '0 / 0'}
+            {/* Inline Scope Dropdown Trigger */}
+            <div
+              ref={scopeMenuRef}
+              className="relative flex items-center shrink-0 border-l border-[var(--border)]/70"
+            >
+              <button
+                type="button"
+                onClick={() => setScopeMenuOpen((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={scopeMenuOpen}
+                aria-label="Search scope"
+                className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-2.5 min-h-[36px] flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
+              >
+                <span>
+                  {SEARCH_SCOPE_OPTIONS.find((o) => o.value === searchScope)?.label ?? 'All'}
+                </span>
+                <IconChevronDown className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
+              </button>
+
+              {scopeMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Search scope options"
+                  className="absolute right-0 top-[calc(100%+6px)] z-50 w-36 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-lg p-1"
+                >
+                  {SEARCH_SCOPE_OPTIONS.map((opt) => {
+                    const active = searchScope === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        onClick={() => {
+                          setSearchScope(opt.value);
+                          setScopeMenuOpen(false);
+                        }}
+                        className={`w-full px-3 min-h-[44px] rounded-lg flex items-center justify-between text-sm transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--surface-muted)] text-[var(--text-primary)] font-medium'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]/60'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        {active && (
+                          <IconCheck className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                aria-label="Clear search"
+                title="Clear search (Esc)"
+                className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 inline-flex items-center justify-center rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              >
+                <IconX className="w-4 h-4" stroke={1.75} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -507,7 +652,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
         <div className="flex-1 flex flex-col items-center justify-center py-16 text-center">
           <div className="max-w-sm space-y-3 bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-8 shadow-[0_12px_40px_-12px_rgba(0,0,0,0.06)]">
             <h2 className="font-serif text-xl font-medium tracking-tight text-[var(--text-primary)]">
-              No matching cards
+              No matching notes
             </h2>
             <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
               {searchQuery
@@ -515,13 +660,19 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                 : 'Capture a fleeting thought or literature note to add cards to your deck.'}
             </p>
             <div className="flex items-center justify-center gap-2.5 pt-2">
-              {searchQuery || rolodexFilter !== 'all' ? (
+              {searchQuery ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    onSearchChange('');
-                    onFilterChange('all');
-                  }}
+                  onClick={() => onSearchChange('')}
+                  className="inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-medium text-[var(--text-primary)] bg-[var(--surface-muted)] hover:opacity-90 rounded-full transition-colors cursor-pointer"
+                >
+                  <IconRotate className="w-4 h-4" stroke={1.75} aria-hidden="true" />
+                  <span>Clear search</span>
+                </button>
+              ) : rolodexFilter !== 'all' ? (
+                <button
+                  type="button"
+                  onClick={() => onFilterChange('all')}
                   className="inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-medium text-[var(--text-primary)] bg-[var(--surface-muted)] hover:opacity-90 rounded-full transition-colors cursor-pointer"
                 >
                   <IconRotate className="w-4 h-4" stroke={1.75} aria-hidden="true" />
@@ -536,7 +687,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                 className="inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-medium theme-cta rounded-full transition-colors cursor-pointer"
               >
                 <IconPlus className="w-4 h-4" stroke={1.75} aria-hidden="true" />
-                <span>New Card</span>
+                <span>New Note</span>
               </button>
             </div>
           </div>
@@ -554,20 +705,6 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
           {/* Center Row: Cylindrical 3D Card Wheel Column + Right Vertical Scrubber */}
           <div className="relative w-full flex items-center justify-center gap-2 sm:gap-5 md:gap-7">
             <div className="flex flex-col items-center flex-1 max-w-[720px] min-w-0">
-              {/* Top Vertical Up Control (Desktop) */}
-              <div className="hidden lg:flex items-center justify-center mb-2 z-30">
-                <button
-                  type="button"
-                  onClick={() => stepDeck(-1)}
-                  disabled={deck.length <= 1}
-                  aria-label="Rotate wheel up to previous card"
-                  title="Previous card (↑)"
-                  className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full bg-[var(--surface)]/95 border border-[var(--border)] shadow-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)] hover:shadow backdrop-blur-sm flex items-center justify-center active:scale-95 transition-all cursor-pointer disabled:opacity-35"
-                >
-                  <IconChevronUp className="w-5 h-5" stroke={1.75} />
-                </button>
-              </div>
-
               {/* 3D Perspective Cylindrical Wheel Stack */}
               <div className="w-full py-[94px] md:py-[152px]">
                 <div className="rolodex-stage relative w-full z-10">
@@ -697,6 +834,9 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                                 onOpenHelp={onOpenHelp}
                                 lockedHeight
                                 onOpenMetadataSheet={() => setIsMetadataSheetOpen(true)}
+                                showPrintGuides={showPrintGuides}
+                                onTogglePrintGuides={onTogglePrintGuides}
+                                printOptions={printOptions}
                               />
                             </div>
                           ) : (
@@ -727,17 +867,18 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                 </div>
               </div>
 
-              {/* Bottom Vertical Down Control (Desktop) */}
+              {/* Centered Capture Action (Desktop) */}
               <div className="hidden lg:flex items-center justify-center mt-2 z-30">
                 <button
                   type="button"
-                  onClick={() => stepDeck(1)}
-                  disabled={deck.length <= 1}
-                  aria-label="Rotate wheel down to next card"
-                  title="Next card (↓)"
-                  className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full bg-[var(--surface)]/95 border border-[var(--border)] shadow-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)] hover:shadow backdrop-blur-sm flex items-center justify-center active:scale-95 transition-all cursor-pointer disabled:opacity-35"
+                  onClick={() =>
+                    onOpenCapture(rolodexFilter === 'all' ? 'fleeting' : rolodexFilter)
+                  }
+                  aria-label="Capture new note"
+                  title="Quick Capture new fleeting or literature note (Cmd/Ctrl + K)"
+                  className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-full theme-cta shadow-sm text-sm font-medium tracking-wide active:scale-95 transition-all cursor-pointer whitespace-nowrap"
                 >
-                  <IconChevronDown className="w-5 h-5" stroke={1.75} />
+                  <span>+ CAPTURE</span>
                 </button>
               </div>
             </div>
@@ -751,28 +892,36 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
             />
           </div>
 
-          {/* Mobile & Tablet Vertical Navigation Controls (↑ Prev / Counter / ↓ Next) */}
-          <div className="lg:hidden mt-2 w-full max-w-[720px] flex items-center justify-between gap-3 z-30">
+          {/* Mobile & Tablet Vertical Navigation Controls (↑ Prev / + CAPTURE / ↓ Next) */}
+          <div className="lg:hidden mt-2 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30">
             <button
               type="button"
               onClick={() => stepDeck(-1)}
               disabled={deck.length <= 1}
               aria-label="Previous card"
-              className="inline-flex items-center justify-center px-5 min-h-[44px] text-sm font-medium text-[var(--text-primary)] bg-[var(--surface)] border border-[var(--border)] rounded-full hover:bg-[var(--surface-muted)] shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap"
+              className="inline-flex items-center justify-center px-4 sm:px-5 min-h-[44px] text-sm font-medium text-[var(--text-primary)] bg-[var(--surface)] border border-[var(--border)] rounded-full hover:bg-[var(--surface-muted)] shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap"
             >
               ↑ Prev
             </button>
 
-            <span className="font-mono text-sm tabular-nums text-[var(--text-secondary)] px-4 min-h-[44px] inline-flex items-center rounded-full bg-[var(--surface)] border border-[var(--border)]">
-              {activeIndex + 1} / {deck.length}
-            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onOpenCapture(rolodexFilter === 'all' ? 'fleeting' : rolodexFilter)
+              }
+              aria-label="Capture new note"
+              title="Quick Capture new fleeting or literature note (Cmd/Ctrl + K)"
+              className="inline-flex items-center justify-center px-4 sm:px-5 min-h-[44px] text-sm font-medium tracking-wide rounded-full theme-cta shadow-sm active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+            >
+              + CAPTURE
+            </button>
 
             <button
               type="button"
               onClick={() => stepDeck(1)}
               disabled={deck.length <= 1}
               aria-label="Next card"
-              className="inline-flex items-center justify-center px-5 min-h-[44px] text-sm font-medium text-[var(--text-primary)] bg-[var(--surface)] border border-[var(--border)] rounded-full hover:bg-[var(--surface-muted)] shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap"
+              className="inline-flex items-center justify-center px-4 sm:px-5 min-h-[44px] text-sm font-medium text-[var(--text-primary)] bg-[var(--surface)] border border-[var(--border)] rounded-full hover:bg-[var(--surface-muted)] shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap"
             >
               ↓ Next
             </button>

@@ -28,6 +28,7 @@ import {
 import { applyAndSaveTheme, loadSavedTheme, ThemeId } from './lib/theme';
 import {
   formatCardIdFormatLabel,
+  generateNoteId,
   migrateNoteIds,
   normalizeTag,
   sortNotesForDeck,
@@ -82,6 +83,28 @@ export default function App() {
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [printOptions, setPrintOptions] = useState<PrintOptions>(DEFAULT_PRINT_OPTIONS);
   const [printTargetCardId, setPrintTargetCardId] = useState<string | null>(null);
+
+  // Global Print Guides overlay toggle (persisted, default off)
+  const [showPrintGuides, setShowPrintGuides] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('mentalkasten_show_print_guides_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleTogglePrintGuides = useCallback(() => {
+    setShowPrintGuides((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('mentalkasten_show_print_guides_v1', String(next));
+      } catch {
+        // Ignore storage write errors
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     savePersistedState(state);
@@ -222,7 +245,7 @@ export default function App() {
             prev.selectedNoteId === id ? remaining[0]?.id ?? null : prev.selectedNoteId,
         };
       });
-      showToast(`Deleted card ${id}`);
+      showToast(`Deleted note ${id}`);
     },
     [showToast]
   );
@@ -277,6 +300,30 @@ export default function App() {
       },
     }));
   }, []);
+
+  const handleSaveDraftAsCard = useCallback(() => {
+    const title = state.draft.title.trim() || 'Untitled Synthesis';
+    const content = state.draft.content;
+    if (!state.draft.title.trim() && !content.trim()) return;
+
+    const now = Date.now();
+    const id = generateNoteId('permanent', state.notes, undefined, state.settings.idFormat);
+    const newNote: Note = {
+      id,
+      type: 'permanent',
+      title,
+      content,
+      tags: [],
+      links: [],
+      sketches: state.draft.sketches ? [...state.draft.sketches] : undefined,
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    handleCreateNote(newNote);
+    showToast(`Saved draft as Permanent note ${id}`);
+  }, [state.draft, state.notes, state.settings.idFormat, handleCreateNote, showToast]);
 
   const handleInspectNoteFromWorkbench = useCallback((noteId: string) => {
     setState((prev) => ({
@@ -718,6 +765,9 @@ export default function App() {
                   onOpenCapture={openCaptureModal}
                   onPrintSingleCard={handleOpenPrintSingleCard}
                   onOpenHelp={() => setHelpOpen(true)}
+                  showPrintGuides={showPrintGuides}
+                  onTogglePrintGuides={handleTogglePrintGuides}
+                  printOptions={printOptions}
                 />
               )}
 
@@ -740,6 +790,9 @@ export default function App() {
                   onOpenCapture={openCaptureModal}
                   onPrintSingleCard={handleOpenPrintSingleCard}
                   onOpenHelp={() => setHelpOpen(true)}
+                  showPrintGuides={showPrintGuides}
+                  onTogglePrintGuides={handleTogglePrintGuides}
+                  printOptions={printOptions}
                 />
               )}
 
@@ -749,15 +802,18 @@ export default function App() {
                   noteOrder={state.noteOrder}
                   draft={state.draft}
                   onUpdateDraft={handleUpdateDraft}
+                  onSaveDraftAsCard={handleSaveDraftAsCard}
                   onInspectNoteInSlipBox={handleInspectNoteFromWorkbench}
+                  showPrintGuides={showPrintGuides}
+                  printOptions={printOptions}
                 />
               )}
             </>
           )}
         </main>
 
-        {/* Sleek Floating Pill Capture Button (browsing views only; hidden on Workbench & Settings) */}
-        {!settingsViewOpen && state.activeView !== 'workbench' && (
+        {/* Sleek Floating Pill Capture Button (Slip Box only; Rolodex has centered + CAPTURE in bottom nav) */}
+        {!settingsViewOpen && state.activeView === 'slipbox' && (
           <button
             type="button"
             onClick={() => openCaptureModal('fleeting')}
