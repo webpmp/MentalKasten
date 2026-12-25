@@ -61,7 +61,7 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({
   const renderInline = (text: string, keyPrefix: string): React.ReactNode[] => {
     const tokens: React.ReactNode[] = [];
     const pattern =
-      /\[\[([^\]]+)\]\]|\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+      /\[\[([^\]]+)\]\]|\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|==([^=]+)==/g;
     let lastIndex = 0;
     let match: RegExpExecArray | null;
     let partIdx = 0;
@@ -164,6 +164,15 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({
             {match[5]}
           </a>
         );
+      } else if (match[7] !== undefined) {
+        tokens.push(
+          <mark
+            key={key}
+            className="px-1 py-0.5 rounded bg-amber-200/60 text-[var(--text-primary)] print:bg-transparent print:rounded-none print:px-0 print:border-b-[1.5px] print:border-[#888]"
+          >
+            {match[7]}
+          </mark>
+        );
       }
 
       lastIndex = pattern.lastIndex;
@@ -230,7 +239,7 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({
       blocks.push(
         <blockquote
           key={`b-${i}`}
-          className="my-3 px-4 py-2.5 bg-[var(--surface-muted)]/60 border border-[var(--border)] rounded-xl text-[14px] italic text-[var(--text-secondary)] leading-relaxed"
+          className="border-l-[1.5px] border-[#9ca3af]/80 pl-3 py-0.5 my-2.5 italic text-[var(--text-secondary)] bg-transparent rounded-none leading-relaxed"
         >
           {quoteLines.map((ql, qIdx) => (
             <p key={qIdx} className={qIdx > 0 ? 'mt-1' : ''}>
@@ -270,7 +279,7 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({
       blocks.push(
         <ol
           key={`b-${i}`}
-          className="my-2.5 pl-5 list-decimal space-y-1.5 text-[14.5px] leading-relaxed text-[var(--text-primary)] marker:text-[var(--text-muted)]"
+          className="my-2.5 pl-5 list-decimal space-y-1 text-[14.5px] leading-relaxed text-[var(--text-primary)] marker:text-[var(--text-secondary)] marker:font-normal"
         >
           {items.map((item, idx) => (
             <li key={idx}>{renderInline(item, `ol-${i}-${idx}`)}</li>

@@ -575,6 +575,55 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
           insertWikiLink(wikiCandidates[wikiHighlightIdx] ?? wikiCandidates[0]);
         }
       }
+      return;
+    }
+
+    if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const el = e.currentTarget;
+      const pos = el.selectionStart;
+      if (pos !== el.selectionEnd) return;
+      const value = note.content;
+      const lineStart = value.lastIndexOf('\n', pos - 1) + 1;
+      const line = value.slice(lineStart, pos);
+
+      // Exit list mode on empty list item
+      const emptyMatch = line.match(/^(\s*)(\d+\.|[-*])\s*$/);
+      if (emptyMatch) {
+        e.preventDefault();
+        const nextValue = value.slice(0, lineStart) + value.slice(pos);
+        onUpdateNote(note.id, { content: nextValue });
+        requestAnimationFrame(() => {
+          textareaRef.current?.setSelectionRange(lineStart, lineStart);
+        });
+        return;
+      }
+
+      // Auto-continue numbered list
+      const numMatch = line.match(/^(\s*)(\d+)\.\s+(.+)$/);
+      if (numMatch) {
+        e.preventDefault();
+        const insertion = `\n${numMatch[1]}${Number(numMatch[2]) + 1}. `;
+        const nextValue = value.slice(0, pos) + insertion + value.slice(pos);
+        const nextPos = pos + insertion.length;
+        onUpdateNote(note.id, { content: nextValue });
+        requestAnimationFrame(() => {
+          textareaRef.current?.setSelectionRange(nextPos, nextPos);
+        });
+        return;
+      }
+
+      // Auto-continue bullet list
+      const bulletMatch = line.match(/^(\s*)([-*])\s+(.+)$/);
+      if (bulletMatch) {
+        e.preventDefault();
+        const insertion = `\n${bulletMatch[1]}${bulletMatch[2]} `;
+        const nextValue = value.slice(0, pos) + insertion + value.slice(pos);
+        const nextPos = pos + insertion.length;
+        onUpdateNote(note.id, { content: nextValue });
+        requestAnimationFrame(() => {
+          textareaRef.current?.setSelectionRange(nextPos, nextPos);
+        });
+      }
     }
   };
 
