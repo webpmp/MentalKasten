@@ -999,7 +999,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
 
               {/* Centered Capture Action (Desktop, hidden during Edit mode) */}
               {!isCardEditing && (
-                <div className="hidden lg:flex items-center justify-center mt-2 z-30">
+                <div className="hidden lg:flex items-center justify-center mt-6 lg:mt-10 z-30">
                   <button
                     type="button"
                     onClick={() =>
@@ -1007,7 +1007,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                     }
                     aria-label="Capture new note"
                     title="Quick Capture new fleeting or literature note (Cmd/Ctrl + K)"
-                    className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-full theme-cta shadow-sm text-sm font-medium tracking-wide active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-2 px-6 min-h-[44px] rounded-full theme-cta shadow-sm text-sm font-medium tracking-wide active:scale-95 transition-all cursor-pointer whitespace-nowrap"
                   >
                     <span>+ CAPTURE</span>
                   </button>
@@ -1028,7 +1028,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
 
           {/* Mobile & Tablet Vertical Navigation Controls (↑ Prev / + CAPTURE / ↓ Next) */}
           {!isCardEditing && (
-            <div className="lg:hidden mt-2 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30">
+            <div className="lg:hidden mt-6 lg:mt-10 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30">
             <button
               type="button"
               onClick={() => stepDeck(-1)}

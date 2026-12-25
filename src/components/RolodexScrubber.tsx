@@ -22,6 +22,21 @@ export const RolodexScrubber: React.FC<RolodexScrubberProps> = ({
   const hideTimerRef = useRef<number | null>(null);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [tooltipVisible, setTooltipVisible] = useState(false);
+  const [trackHeight, setTrackHeight] = useState(348);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const measure = () => {
+      const usable = Math.max(100, el.clientHeight - 32);
+      setTrackHeight(usable);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const count = deck.length;
   const ratio = count > 1 ? activeIndex / (count - 1) : 0.5;
@@ -133,6 +148,86 @@ export const RolodexScrubber: React.FC<RolodexScrubberProps> = ({
     tickCount === 1 ? 0.5 : i / (tickCount - 1)
   );
 
+  // Adaptive landmark labels (per-item detection for mixed decks) with 28px collision guard
+  const landmarks: Array<{ index: number; label: string; ratio: number }> = [];
+  if (count > 1) {
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const TS_RE = /^(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{4}$/;
+
+    const uniqueMonths = Array.from(
+      new Set(
+        deck
+          .map((n) => {
+            const m = n.id.match(TS_RE);
+            return m ? `${m[1]}-${m[2]}` : null;
+          })
+          .filter((x): x is string => x !== null)
+      )
+    );
+    const tsMode =
+      uniqueMonths.length > 48
+        ? 'year'
+        : uniqueMonths.length > 12
+        ? 'quarter'
+        : 'month';
+
+    const seenTs = new Set<string>();
+    const seenTrunks = new Set<string>();
+    const trunkCandidates: Array<{ index: number; label: string; ratio: number }> = [];
+    const tsCandidates: Array<{ index: number; label: string; ratio: number }> = [];
+
+    deck.forEach((n, idx) => {
+      const m = n.id.match(TS_RE);
+      if (m) {
+        const yyyy = m[1];
+        const yy = yyyy.slice(2, 4);
+        const mm = Number(m[2]);
+        const key =
+          tsMode === 'year'
+            ? yyyy
+            : tsMode === 'quarter'
+            ? `${yyyy}-Q${Math.ceil(mm / 3)}`
+            : `${yyyy}-${m[2]}`;
+        const label =
+          tsMode === 'year'
+            ? yyyy
+            : tsMode === 'quarter'
+            ? `Q${Math.ceil(mm / 3)} '${yy}`
+            : `${monthNames[mm - 1]} '${yy}`;
+        if (!seenTs.has(key)) {
+          seenTs.add(key);
+          tsCandidates.push({ index: idx, label, ratio: idx / (count - 1) });
+        }
+        return;
+      }
+
+      const rootMatch = n.id.match(/^\d+/);
+      const rootLabel = rootMatch ? rootMatch[0] : '';
+      if (rootLabel && !seenTrunks.has(rootLabel)) {
+        seenTrunks.add(rootLabel);
+        trunkCandidates.push({ index: idx, label: rootLabel, ratio: idx / (count - 1) });
+      }
+    });
+
+    const sampleStep =
+      trunkCandidates.length > 12 ? Math.ceil(trunkCandidates.length / 12) : 1;
+    const sampledTrunks = trunkCandidates.filter((_, i) => i % sampleStep === 0);
+
+    const rawCandidates = [...sampledTrunks, ...tsCandidates].sort(
+      (a, b) => a.index - b.index
+    );
+
+    // Apply 28px minimum vertical spacing collision guard
+    let lastY = -Infinity;
+    for (const c of rawCandidates) {
+      const y = c.ratio * trackHeight;
+      if (y - lastY >= 28) {
+        landmarks.push(c);
+        lastY = y;
+      }
+    }
+  }
+
   if (count < 2) {
     return (
       <div
@@ -243,7 +338,25 @@ export const RolodexScrubber: React.FC<RolodexScrubberProps> = ({
             />
           </motion.div>
 
-          {/* Compact Floating Pill (Icon + Counter only) with smooth auto-dismiss */}
+          {/* Subtle Desktop Landmark Labels beside track */}
+          {landmarks.length > 0 && (
+            <div
+              aria-hidden="true"
+              className="hidden lg:block absolute inset-y-4 left-[calc(100%+6px)] pointer-events-none"
+            >
+              {landmarks.map((lm) => (
+                <span
+                  key={lm.label}
+                  style={{ top: `${lm.ratio * 100}%` }}
+                  className="absolute left-0 -translate-y-1/2 font-mono text-[10px] leading-none text-[var(--text-muted)] whitespace-nowrap"
+                >
+                  {lm.label}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Compact Floating Pill ({note.id} · {index + 1}/{total}) with smooth auto-dismiss */}
           {activeCard && (
             <motion.div
               aria-hidden="true"
@@ -257,10 +370,13 @@ export const RolodexScrubber: React.FC<RolodexScrubberProps> = ({
                 tooltipVisible ? 'opacity-100' : 'opacity-0'
               }`}
             >
-              <div className="px-3 py-1.5 rounded-full bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--border-strong)] shadow-[0_8px_24px_-6px_rgba(0,0,0,0.18)] flex items-center gap-2 whitespace-nowrap">
-                <NoteTypeIcon type={activeCard.type} className="w-4 h-4 shrink-0" />
-                <span className="font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]">
-                  {activeIndex + 1}/{count}
+              <div className="px-3 py-1.5 rounded-full bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--border-strong)] shadow-[0_8px_24px_-6px_rgba(0,0,0,0.18)] flex items-center gap-1.5 whitespace-nowrap">
+                <NoteTypeIcon type={activeCard.type} className="w-3.5 h-3.5 shrink-0" />
+                <span className="font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)] whitespace-nowrap">
+                  {activeCard.id}
+                </span>
+                <span className="font-mono text-[11px] font-normal tabular-nums text-[var(--text-secondary)] shrink-0 whitespace-nowrap">
+                  · {activeIndex + 1}/{count}
                 </span>
               </div>
             </motion.div>

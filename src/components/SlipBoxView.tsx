@@ -162,7 +162,7 @@ const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
 
   // Strictly maintain natural back-to-front card-catalog stacking order (only an actively dragged card lifts above all others)
   const rowStyle: React.CSSProperties = {
-    transform: CSS.Transform.toString(transform),
+    transform: CSS.Translate.toString(transform),
     transition,
     zIndex: isDragging ? 60 : idx + 1,
   };
@@ -183,12 +183,18 @@ const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
       <div
         style={cardStyle}
         className={`slip-catalog-card w-full bg-[var(--surface)] border flex items-stretch ${
-          isDragging || isLast ? 'rounded-2xl' : 'rounded-t-2xl rounded-b-md'
+          isDragging
+            ? 'min-h-[135px] rounded-t-xl rounded-b-none border-b-0 [mask-image:linear-gradient(to_bottom,black_60%,transparent_100%)]'
+            : isLast
+            ? 'rounded-t-xl rounded-b-none border-b-0 shadow-none pb-3'
+            : 'rounded-t-xl rounded-b-none'
         } ${
           isDragging
             ? 'border-[var(--border-strong)] shadow-[0_18px_36px_-10px_rgba(0,0,0,0.2)]'
             : isSelected
             ? 'border-[var(--border-strong)] ring-2 ring-[var(--text-primary)]/10 shadow-[0_-4px_14px_-4px_rgba(0,0,0,0.1)]'
+            : isLast
+            ? 'border-[var(--border)]'
             : idx > 0
             ? 'border-[var(--border)] shadow-[0_-4px_12px_-4px_rgba(0,0,0,0.08)]'
             : 'border-[var(--border)] shadow-[0_-2px_10px_rgba(0,0,0,0.03)]'
@@ -209,7 +215,7 @@ const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
               ? 'Hold or drag to reorder'
               : 'Switch to Custom Order to reorder'
           }
-          className={`min-w-[44px] flex items-center justify-center shrink-0 transition-colors ${
+          className={`min-w-[44px] flex items-center justify-center shrink-0 transition-colors focus:outline-none ${
             canDrag
               ? 'text-[var(--text-muted)]/65 hover:text-[var(--text-primary)] cursor-grab active:cursor-grabbing touch-none'
               : 'text-[var(--text-muted)]/25 cursor-not-allowed'
@@ -603,7 +609,7 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
         </div>
 
         {/* Full-Width Centered Archival Drawer Container */}
-        <div className="rounded-2xl bg-[var(--surface-muted)]/80 border border-[var(--border)] p-3.5 sm:p-5 shadow-[inset_0_2px_10px_rgba(0,0,0,0.03)]">
+        <div className="rounded-2xl bg-[var(--surface-muted)]/80 border border-[var(--border)] p-3.5 sm:p-5 pb-0 sm:pb-0 shadow-[inset_0_2px_10px_rgba(0,0,0,0.03)] overflow-hidden">
           {/* Search, Sort & Add Slip Row */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 mb-4">
             <div className="relative flex items-center flex-1 min-w-[180px]">
@@ -689,7 +695,7 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                   items={drawerCards.map((c) => c.id)}
                   strategy={verticalListSortingStrategy}
                 >
-                  <div className="slip-catalog-stack flex flex-col">
+                  <div className="slip-catalog-stack flex flex-col overflow-hidden pt-2 pb-0">
                     {drawerCards.map((card, idx) => {
                       const isSelected = editorSheetOpen && activeNote?.id === card.id;
                       const incomingCount = getBacklinks(card.id, notes).length;
@@ -714,15 +720,8 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
             )}
           </div>
 
-          {/* Quiet Drawer Footer */}
-          <div className="mt-3 pt-2.5 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--text-secondary)] px-1">
-            <span>
-              {canDrag
-                ? 'Drag handle to reorder · Tap card to open'
-                : sortBy !== 'custom'
-                ? `Sorted by ${activeSortLabel} · Tap card to open`
-                : 'Tap card to open'}
-            </span>
+          {/* Quiet Drawer Footer / Full-Width Box Lip */}
+          <div className="mt-0 -mx-3.5 sm:-mx-5 px-4 sm:px-6 py-3 border-t border-[var(--border-strong)] flex items-center justify-end text-xs text-[var(--text-secondary)]">
             <span className="font-mono tabular-nums">
               {drawerCards.length} {drawerCards.length === 1 ? 'card' : 'cards'}
             </span>
