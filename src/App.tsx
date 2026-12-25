@@ -626,7 +626,13 @@ export default function App() {
 
   return (
     <>
-      <div className="no-print min-h-dvh flex flex-col app-canvas text-[var(--text-primary)]">
+      <div
+        className={`no-print flex flex-col app-canvas text-[var(--text-primary)] ${
+          !settingsViewOpen && state.activeView === 'rolodex'
+            ? 'h-[100dvh] overflow-hidden'
+            : 'min-h-dvh'
+        }`}
+      >
         {/* Translucent Frosted Glass Header */}
         <header
           className="sticky top-0 z-30 backdrop-blur-md border-b border-[var(--border)]"
@@ -828,7 +834,13 @@ export default function App() {
         </main>
 
         {/* Minimal Copyright Footer */}
-        <footer className="no-print border-t border-[var(--border)]/50 text-xs text-[var(--text-muted)] text-center py-4 pb-20 md:pb-4 px-4">
+        <footer
+          className={`no-print border-t border-[var(--border)]/50 text-xs text-[var(--text-muted)] text-center px-4 ${
+            !settingsViewOpen && state.activeView === 'rolodex'
+              ? 'py-2 mt-1 pb-20 md:pb-2 shrink-0'
+              : 'py-4 pb-20 md:pb-4'
+          }`}
+        >
           MentalKasten © 2026 Chris Adkins
         </footer>
 

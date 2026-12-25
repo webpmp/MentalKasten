@@ -819,7 +819,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
           className="relative flex-1 flex flex-col items-center justify-center"
         >
           {/* Center Row: Cylindrical 3D Card Wheel Column + Right Vertical Scrubber */}
-          <div className="relative w-full flex items-center justify-center gap-2 sm:gap-5 md:gap-7">
+          <div className="relative w-full flex items-center justify-center gap-2 sm:gap-5 md:gap-7 pr-0 md:pr-14">
             <div className="flex flex-col items-center flex-1 max-w-[720px] min-w-0">
               {/* 3D Perspective Cylindrical Wheel Stack */}
               <div
@@ -1028,7 +1028,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
 
           {/* Mobile & Tablet Vertical Navigation Controls (↑ Prev / + CAPTURE / ↓ Next) */}
           {!isCardEditing && (
-            <div className="lg:hidden mt-6 lg:mt-10 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30">
+            <div className="lg:hidden mt-3 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30">
             <button
               type="button"
               onClick={() => stepDeck(-1)}
