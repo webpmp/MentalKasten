@@ -720,11 +720,63 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
             )}
           </div>
 
-          {/* Quiet Drawer Footer / Full-Width Box Lip */}
-          <div className="mt-0 -mx-3.5 sm:-mx-5 px-4 sm:px-6 py-3 border-t border-[var(--border-strong)] flex items-center justify-end text-xs text-[var(--text-secondary)]">
-            <span className="font-mono tabular-nums">
-              {drawerCards.length} {drawerCards.length === 1 ? 'card' : 'cards'}
-            </span>
+          {/* Quiet Drawer Footer / Edge-to-Edge Archival Fleuron */}
+          <div
+            aria-hidden="true"
+            className="mt-0 -mx-3.5 sm:-mx-5 px-4 sm:px-6 py-3 border-t border-[var(--border-strong)] flex items-center gap-3 text-[var(--text-muted)] opacity-55"
+          >
+            {/* Left diamond finial + flexible hairline rule */}
+            <div className="flex-1 flex items-center">
+              <svg
+                viewBox="0 0 8 8"
+                fill="currentColor"
+                className="w-[6px] h-[6px] shrink-0"
+              >
+                <path d="M4 0L8 4L4 8L0 4Z" />
+              </svg>
+              <div className="flex-1 h-px bg-current opacity-65 ml-1.5" />
+            </div>
+
+            {/* Centered fleur-de-lis + S-scrolls (fixed natural aspect ratio) */}
+            <svg
+              viewBox="0 0 96 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-[96px] h-[18px] shrink-0"
+            >
+              {/* Left S-scrolls */}
+              <path d="M4 10C12 10 17 6 24 6C28 6 30 7.8 28 9.5" strokeOpacity="0.85" />
+              <path d="M4 10C12 10 17 14 24 14C28 14 30 12.2 28 10.5" strokeOpacity="0.85" />
+
+              {/* Centered fleur-de-lis */}
+              <g transform="translate(39, 1) scale(0.75)">
+                <path d="M12 2.5C10.2 5.2 9.5 7.6 9.5 10.2C9.5 12.1 10.4 13.7 12 14.5C13.6 13.7 14.5 12.1 14.5 10.2C14.5 7.6 13.8 5.2 12 2.5Z" />
+                <path d="M10.2 14.5C8.1 14.2 5.5 12.5 4.8 9.8C4.3 7.8 5.7 6.3 7.3 6.8C8.8 7.3 9.2 9.3 8.2 10.6" />
+                <path d="M13.8 14.5C15.9 14.2 18.5 12.5 19.2 9.8C19.7 7.8 18.3 6.3 16.7 6.8C15.2 7.3 14.8 9.3 15.8 10.6" />
+                <path d="M7.5 14.5H16.5" />
+                <path d="M12 14.5V21" />
+                <path d="M9.6 18.2C10.4 19.4 11.2 20.3 12 21C12.8 20.3 13.6 19.4 14.4 18.2" />
+              </g>
+
+              {/* Right S-scrolls */}
+              <path d="M92 10C84 10 79 6 72 6C68 6 66 7.8 68 9.5" strokeOpacity="0.85" />
+              <path d="M92 10C84 10 79 14 72 14C68 14 66 12.2 68 10.5" strokeOpacity="0.85" />
+            </svg>
+
+            {/* Right flexible hairline rule + diamond finial */}
+            <div className="flex-1 flex items-center">
+              <div className="flex-1 h-px bg-current opacity-65 mr-1.5" />
+              <svg
+                viewBox="0 0 8 8"
+                fill="currentColor"
+                className="w-[6px] h-[6px] shrink-0"
+              >
+                <path d="M4 0L8 4L4 8L0 4Z" />
+              </svg>
+            </div>
           </div>
         </div>
       </div>
