@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   IconCards,
   IconDatabase,
@@ -78,6 +79,7 @@ export default function App() {
   const [rolodexSearch, setRolodexSearch] = useState('');
   const [slipboxSearch, setSlipboxSearch] = useState('');
   const [showMobileSearch, setShowMobileSearch] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [isSlipBoxEditing, setIsSlipBoxEditing] = useState(false);
 
   // Printable Hard-Copy Index Cards state
@@ -616,10 +618,15 @@ export default function App() {
   const handleMobileSearchClick = () => {
     setSettingsViewOpen(false);
     if (state.activeView === 'rolodex') {
-      setShowMobileSearch((v) => !v);
+      const next = !showMobileSearch;
+      flushSync(() => setShowMobileSearch(next));
+      if (next) searchInputRef.current?.focus();
     } else {
-      setShowMobileSearch(true);
-      handleSetView('rolodex');
+      flushSync(() => {
+        setShowMobileSearch(true);
+        handleSetView('rolodex');
+      });
+      searchInputRef.current?.focus();
     }
   };
 
@@ -766,6 +773,7 @@ export default function App() {
                   rolodexFilter={state.rolodexFilter}
                   searchQuery={rolodexSearch}
                   showMobileSearch={showMobileSearch}
+                  searchInputRef={searchInputRef}
                   hasOpenModal={
                     captureOpen ||
                     Boolean(distillSourceNote) ||

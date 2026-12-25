@@ -22,6 +22,7 @@ interface RolodexViewProps {
   rolodexFilter: 'all' | NoteType;
   searchQuery: string;
   showMobileSearch: boolean;
+  searchInputRef?: React.RefObject<HTMLInputElement | null>;
   hasOpenModal?: boolean;
   onSearchChange: (q: string) => void;
   onFilterChange: (filter: 'all' | NoteType) => void;
@@ -161,6 +162,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
   rolodexFilter,
   searchQuery,
   showMobileSearch,
+  searchInputRef,
   hasOpenModal = false,
   onSearchChange,
   onFilterChange,
@@ -715,6 +717,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
               aria-hidden="true"
             />
             <input
+              ref={searchInputRef}
               type="text"
               value={searchQuery}
               enterKeyHint="search"
