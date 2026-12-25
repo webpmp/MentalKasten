@@ -7,6 +7,16 @@ A tactile, local-first Zettelkasten personal knowledge management (PKM) app buil
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?logo=tailwind-css&logoColor=white)
 ![Tabler Icons](https://img.shields.io/badge/Icons-Tabler-206BC4)
 
+<p align="center">
+  <img src="docs/screenshots/rolodex.png" alt="MentalKasten Rolodex View" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/slip-box.png" alt="MentalKasten Slip Box View" width="49%" />
+  &nbsp;
+  <img src="docs/screenshots/workbench.png" alt="MentalKasten Workbench View" width="49%" />
+</p>
+
 ## Philosophy
 
 Most note-taking apps optimize for frictionless dumping and nested menus. **MentalKasten** takes the opposite approach:
