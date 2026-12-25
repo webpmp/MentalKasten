@@ -358,7 +358,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center justify-center px-3.5 min-h-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-full transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center px-2 md:px-3.5 min-h-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-full transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               Cancel
             </button>
@@ -369,24 +369,8 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
             {typeSegmentedControl}
           </div>
 
-          {/* Right: Sketch Toggle + Primary Save Card CTA */}
+          {/* Right: Primary Save Card CTA */}
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsSketching((v) => !v)}
-              aria-pressed={isSketching}
-              aria-label="Draw a sketch or diagram"
-              className={`inline-flex items-center justify-center gap-2 px-3.5 min-h-[44px] min-w-[44px] text-sm font-medium rounded-full border transition-colors cursor-pointer whitespace-nowrap ${
-                isSketching
-                  ? 'theme-cta border-transparent'
-                  : 'bg-[var(--surface)] text-[var(--text-primary)] border-[var(--border)] hover:bg-[var(--surface-muted)]'
-              }`}
-              title="Draw a sketch or diagram"
-            >
-              <IconBrush className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-              <span className="hidden sm:inline">Sketch</span>
-            </button>
-
             <button
               type="submit"
               className="px-5 min-h-[44px] text-sm font-medium theme-cta rounded-full transition-colors cursor-pointer whitespace-nowrap"
@@ -404,7 +388,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
 
       {/* Generous Full-Height Centered Writing Canvas */}
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain paper-scroll flex flex-col">
-        <div className="w-full max-w-4xl mx-auto px-5 sm:px-10 py-6 sm:py-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] flex-1 flex flex-col gap-5">
+        <div className="w-full max-w-4xl mx-auto px-5 sm:px-10 py-6 sm:py-8 pb-10 md:pb-[max(1.5rem,env(safe-area-inset-bottom))] flex-1 flex flex-col gap-5">
           {/* Subtle Note Type Hint */}
           <div className={`text-sm font-medium ${meta.accentTextClass}`}>
             {meta.description}
@@ -426,12 +410,12 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
               }}
               placeholder={
                 noteType === 'fleeting'
-                  ? 'Capture the core thought or question...'
+                  ? 'Note title or core question...'
                   : noteType === 'literature'
                   ? 'Author — Core claim or excerpt title...'
                   : 'State one atomic idea as a clear title...'
               }
-              className="w-full bg-transparent font-serif text-2xl sm:text-[30px] font-medium tracking-tight leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/65 focus:outline-none pb-3 border-b border-[var(--border)]/70"
+              className="w-full bg-transparent font-serif text-xl md:text-[30px] font-medium tracking-tight leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/65 focus:outline-none pb-3 border-b border-[var(--border)]/70"
             />
           </div>
 
@@ -448,7 +432,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
                 placeholder="Add source citation (book, author, URL, page or timestamp)..."
-                className="w-full bg-transparent text-sm sm:text-base italic text-[var(--text-secondary)] placeholder:text-[var(--text-muted)] focus:outline-none min-h-[40px]"
+                className="w-full bg-transparent text-base italic text-[var(--text-secondary)] placeholder:text-[var(--text-muted)] focus:outline-none min-h-[40px]"
               />
             </div>
           )}
@@ -515,7 +499,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
               />
             </div>
           ) : (
-            <div className="flex-1 flex flex-col min-h-[260px]">
+            <div className="flex-1 flex flex-col min-h-[130px] md:min-h-[260px]">
               <label htmlFor="capture-body" className="sr-only">
                 Note Content
               </label>
@@ -535,7 +519,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 onClick={recordBodySelection}
                 onBlur={recordBodySelection}
                 placeholder="Write in Markdown (Apple Pencil Scribble converts to text; attach freehand sketches on the card)... Type [[ to link a note."
-                className="w-full flex-1 min-h-[260px] bg-transparent resize-none text-base sm:text-[17px] leading-relaxed text-[var(--text-primary)]/90 placeholder:text-[var(--text-muted)] focus:outline-none"
+                className="w-full flex-1 min-h-[130px] md:min-h-[260px] bg-transparent resize-none text-base sm:text-[17px] leading-relaxed text-[var(--text-primary)]/90 placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </div>
           )}
@@ -575,7 +559,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                   value={tagsRaw}
                   onChange={(e) => setTagsRaw(e.target.value)}
                   placeholder="inbox, cognition, reading"
-                  className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl px-3.5 min-h-[44px] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
+                  className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl px-3.5 min-h-[44px] text-base md:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
                 />
               </div>
 

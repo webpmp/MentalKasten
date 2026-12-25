@@ -191,6 +191,19 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [drawerOpen]);
 
+  const titleRef = useRef<HTMLTextAreaElement | null>(null);
+  useEffect(() => {
+    const syncTitleHeight = () => {
+      const el = titleRef.current;
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    syncTitleHeight();
+    window.addEventListener('resize', syncTitleHeight);
+    return () => window.removeEventListener('resize', syncTitleHeight);
+  }, [draft.title]);
+
   const notesMap = useMemo(() => new Map(notes.map((n) => [n.id, n])), [notes]);
 
   const activeNotes = useMemo(() => {
@@ -568,7 +581,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
 
   return (
     <section
-      className="flex-1 w-full max-w-4xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-6 pb-28 md:pb-16 flex flex-col"
+      className="min-h-0 flex-1 overflow-hidden w-full max-w-4xl mx-auto px-3.5 sm:px-6 pt-3 md:pt-6 pb-16 md:pb-8 flex flex-col"
       aria-label="Workbench Synthesis View"
     >
       {/* Full-Width Hero Draft Editor */}
@@ -580,17 +593,17 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
         }}
         onDragLeave={() => setIsDragOver(false)}
         onDrop={handleDropOnDraft}
-        className={`flex-1 flex flex-col min-h-[65dvh] rounded-2xl bg-[var(--surface)] border transition-all shadow-[0_12px_40px_-12px_rgba(0,0,0,0.08)] overflow-hidden ${
+        className={`flex-1 min-h-0 flex flex-col rounded-2xl bg-[var(--surface)] border transition-all shadow-[0_12px_40px_-12px_rgba(0,0,0,0.08)] overflow-hidden ${
           isDragOver
             ? 'border-[var(--rel-supports)] ring-4 ring-[var(--rel-supports)]/15'
             : 'border-[var(--border)]'
         }`}
       >
         {/* Draft Sheet Toolbar */}
-        <div className="px-4 sm:px-6 py-2.5 border-b border-[var(--border)]/70 flex flex-wrap items-center justify-between gap-2 bg-[var(--surface-muted)]/45 shrink-0">
+        <div className="px-4 sm:px-6 py-2.5 border-b border-[var(--border)]/70 flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 md:gap-2 bg-[var(--surface-muted)]/45 shrink-0">
           <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)] tabular-nums">
             <span className="text-[var(--text-secondary)]">
-              {saveStatus === 'saving' ? 'Saving...' : 'Saved'}
+              {saveStatus === 'saving' ? 'Saving...' : 'Autosaved'}
             </span>
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               ·
@@ -606,107 +619,113 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen((v) => !v)}
-              aria-expanded={drawerOpen}
-              aria-controls="workbench-reference-drawer"
-              className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] text-sm font-medium rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-                drawerOpen
-                  ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
-              }`}
-            >
-              <IconStack2 className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-              <span>Pull Notes</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsPreview(false);
-                setIsSketching((v) => !v);
-              }}
-              aria-pressed={isSketching}
-              aria-label="Draw a sketch or diagram"
-              title="Draw a sketch or diagram"
-              className={`inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] min-w-[44px] text-sm font-medium rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
-                isSketching
-                  ? 'theme-cta'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
-              }`}
-            >
-              <IconBrush className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-              <span className="hidden sm:inline">Sketch</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsSketching(false);
-                setIsPreview((v) => !v);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 min-h-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-            >
-              {isPreview ? (
-                <>
-                  <IconPencil className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-                  <span>Edit</span>
-                </>
-              ) : (
-                <>
-                  <IconEye className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-                  <span>Preview</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={onSaveDraftAsCard}
-              disabled={!draft.title.trim() && !draft.content.trim()}
-              title="Save synthesis as a new Permanent note in Slip Box"
-              className="inline-flex items-center gap-1.5 px-3 min-h-[44px] text-sm font-medium rounded-xl transition-colors cursor-pointer whitespace-nowrap text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <IconFilePlus className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-              <span>Save to Box</span>
-            </button>
-
-            {confirmClear ? (
-              <div className="inline-flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onUpdateDraft({ title: '', content: '', sketches: undefined });
-                    setIsSketching(false);
-                    setConfirmClear(false);
-                  }}
-                  className="px-3.5 min-h-[44px] text-sm font-medium text-white rounded-full cursor-pointer whitespace-nowrap"
-                  style={{ backgroundColor: 'var(--danger-fg)' }}
-                >
-                  Confirm Clear
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmClear(false)}
-                  aria-label="Cancel clear draft"
-                  className="w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-full transition-colors cursor-pointer"
-                >
-                  <IconX className="w-4 h-4" stroke={1.75} />
-                </button>
-              </div>
-            ) : (
+          <div className="flex items-center justify-between gap-2 w-full md:w-auto pt-2 mt-2 border-t border-[var(--border)]/50 md:border-0 md:pt-0 md:mt-0">
+            <div className="flex items-center gap-1 md:gap-1.5">
               <button
                 type="button"
-                onClick={() => setConfirmClear(true)}
-                className="w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-xl transition-colors cursor-pointer"
-                title="Clear draft"
-                aria-label="Clear draft"
+                onClick={() => setDrawerOpen((v) => !v)}
+                aria-expanded={drawerOpen}
+                aria-controls="workbench-reference-drawer"
+                className={`inline-flex items-center gap-1.5 px-2.5 h-9 text-xs md:px-3 md:h-auto md:min-h-[44px] md:text-sm font-medium rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                  drawerOpen
+                    ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
+                }`}
               >
-                <IconEraser className="w-4 h-4" stroke={1.75} />
+                <IconStack2 className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
+                <span>Pull Notes</span>
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={onSaveDraftAsCard}
+                disabled={!draft.title.trim() && !draft.content.trim()}
+                title="Add synthesis as a new Permanent note in Slip Box"
+                className="inline-flex items-center gap-1.5 px-2.5 h-9 text-xs font-semibold text-[var(--perm-accent)] md:px-3 md:h-auto md:min-h-[44px] md:text-sm md:font-medium md:text-[var(--text-secondary)] rounded-xl transition-colors cursor-pointer whitespace-nowrap hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <IconFilePlus className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
+                <span>Add to Box</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-0.5 md:gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPreview(false);
+                  setIsSketching((v) => !v);
+                }}
+                aria-pressed={isSketching}
+                aria-label="Draw a sketch or diagram"
+                title="Draw a sketch or diagram"
+                className={`inline-flex items-center justify-center gap-1.5 w-9 h-9 md:w-auto md:h-auto md:px-3.5 md:min-h-[44px] md:min-w-[44px] text-sm font-medium rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
+                  isSketching
+                    ? 'theme-cta'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
+                }`}
+              >
+                <IconBrush className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
+                <span className="hidden md:inline">Sketch</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSketching(false);
+                  setIsPreview((v) => !v);
+                }}
+                aria-label={isPreview ? 'Edit' : 'Preview'}
+                title={isPreview ? 'Edit' : 'Preview'}
+                className="inline-flex items-center justify-center gap-1.5 w-9 h-9 md:w-auto md:h-auto md:px-3 md:min-h-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {isPreview ? (
+                  <>
+                    <IconPencil className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
+                    <span className="hidden md:inline">Edit</span>
+                  </>
+                ) : (
+                  <>
+                    <IconEye className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
+                    <span className="hidden md:inline">Preview</span>
+                  </>
+                )}
+              </button>
+
+              {confirmClear ? (
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onUpdateDraft({ title: '', content: '', sketches: undefined });
+                      setIsSketching(false);
+                      setConfirmClear(false);
+                    }}
+                    className="px-2.5 h-9 md:px-3.5 md:h-auto md:min-h-[44px] text-xs md:text-sm font-medium text-white rounded-full cursor-pointer whitespace-nowrap"
+                    style={{ backgroundColor: 'var(--danger-fg)' }}
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(false)}
+                    aria-label="Cancel clear draft"
+                    className="w-9 h-9 md:w-11 md:h-11 md:min-h-[44px] md:min-w-[44px] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-full transition-colors cursor-pointer"
+                  >
+                    <IconX className="w-4 h-4" stroke={1.75} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClear(true)}
+                  className="w-9 h-9 md:w-11 md:h-11 md:min-h-[44px] md:min-w-[44px] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-xl transition-colors cursor-pointer"
+                  title="Clear draft"
+                  aria-label="Clear draft"
+                >
+                  <IconEraser className="w-4 h-4" stroke={1.75} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -724,13 +743,22 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
         )}
 
         {/* Generous Manuscript Paper Interior */}
-        <div className="flex-1 flex flex-col px-5 sm:px-10 py-6 sm:py-8">
-          <input
-            type="text"
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col px-5 sm:px-10 py-6 sm:py-8 pb-20 md:pb-8">
+          <textarea
+            ref={titleRef}
+            rows={1}
             value={draft.title}
-            onChange={(e) => onUpdateDraft({ title: e.target.value })}
+            onChange={(e) => {
+              onUpdateDraft({ title: e.target.value });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
             placeholder="Essay, talk, or synthesis title..."
-            className="w-full bg-transparent font-serif text-2xl sm:text-[30px] font-medium tracking-tight leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/60 focus:outline-none pb-4 mb-6 border-b border-[var(--border)]/70"
+            className="w-full shrink-0 [field-sizing:content] resize-none overflow-hidden bg-transparent font-serif text-xl sm:text-[30px] font-medium tracking-tight leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/60 focus:outline-none py-1 pb-4 mb-6 border-b border-[var(--border)]/70"
           />
 
           {isSketching ? (
@@ -925,7 +953,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                       <button
                         type="button"
                         onClick={insertWholeClusterOutline}
-                        className="inline-flex items-center gap-1.5 px-4 min-h-[44px] text-sm font-medium theme-cta rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-4 min-h-[40px] md:min-h-[44px] text-sm font-medium theme-cta rounded-xl transition-colors cursor-pointer whitespace-nowrap"
                       >
                         {outlineJustInserted ? (
                           <>
@@ -1059,7 +1087,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                                   className="text-[9.5px] font-mono font-medium"
                                 >
                                   {n.note.id.length > 7
-                                    ? `…${n.note.id.slice(-5)}`
+                                    ? `${n.note.id.slice(0, 6)}…`
                                     : n.note.id}
                                 </text>
                               </g>
@@ -1119,7 +1147,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                                   className="text-[10.5px] font-mono font-medium"
                                 >
                                   {cluster.focal.id.length > 10
-                                    ? `…${cluster.focal.id.slice(-6)}`
+                                    ? `${cluster.focal.id.slice(0, 8)}…`
                                     : cluster.focal.id}
                                 </text>
                               </g>

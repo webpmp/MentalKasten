@@ -24,7 +24,7 @@ A tactile, local-first Zettelkasten personal knowledge management (PKM) app buil
 Most note-taking apps optimize for frictionless dumping and nested menus. **MentalKasten** takes the opposite approach:
 
 - **Tactile & Calm:** Clean, full-width layouts with restrained typography, generous breathing room, and subtle elevation instead of cramped overlays.
-- **iPad & Touch First:** Generous `44px+` touch targets, Apple Pencil Scribble support for prose, and a dedicated Sketch canvas for quick diagrams.
+- **Mobile, iPad & Desktop Ready:** Responsive layouts tuned for phones, iPad, and desktop across **Rolodex**, **Slip Box**, **Workbench**, and the **Print Preview** / **Archive & Data** modals—with accessible tap targets, safe-area clearance, Apple Pencil Scribble support, a Sketch canvas, and keyboard-safe `16px` inputs that prevent mobile auto-zoom.
 - **Local-First & Portable:** Everything lives in your browser's local storage with zero backend required. Back up anytime as JSON or export your library as plain Markdown (`.zip`).
 - **Shape-Based Semantics:** Accessible, icon-driven indicators for both note types and link relationships—no stoplight color coding or tiny status dots.
 

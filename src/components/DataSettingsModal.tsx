@@ -242,7 +242,7 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/35 backdrop-blur-xs"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/35 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="data-settings-heading"
@@ -250,8 +250,8 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-[560px] max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.22)] overflow-hidden">
-        <div className="px-6 py-4 border-b border-[var(--border)] flex items-center justify-between shrink-0">
+      <div className="w-full max-w-[560px] max-h-[88dvh] flex flex-col rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-[0_24px_64px_-12px_rgba(0,0,0,0.22)] overflow-hidden">
+        <div className="px-4 py-3 md:px-6 md:py-4 border-b border-[var(--border)] flex items-center justify-between shrink-0">
           <div>
             <h2
               id="data-settings-heading"
@@ -259,7 +259,7 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
             >
               Archive & Data
             </h2>
-            <p className="text-sm text-[var(--text-secondary)] mt-0.5">
+            <p className="hidden md:block text-sm text-[var(--text-secondary)] mt-0.5">
               Back up, import, or export your local library.
             </p>
           </div>
@@ -273,14 +273,14 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-6 overflow-y-auto paper-scroll">
+        <div className="p-4 md:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-3.5 md:space-y-6 overflow-y-auto paper-scroll">
           {/* Inventory Grid */}
           <div>
-            <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-2.5">
+            <h3 className="text-xs font-semibold text-[var(--text-secondary)] mb-2">
               Library Summary
             </h3>
-            <dl className="grid grid-cols-3 gap-2.5">
-              <div className="rounded-xl bg-[var(--surface-muted)]/60 border border-[var(--border)] p-3.5">
+            <dl className="grid grid-cols-3 gap-2">
+              <div className="rounded-xl bg-[var(--surface-muted)]/60 border border-[var(--border)] py-2 px-2.5 md:p-3.5">
                 <dt className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
                   <NoteTypeIcon type="permanent" className="w-4 h-4" />
                   <span>Permanent</span>
@@ -289,7 +289,7 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
                   {stats.permanent}
                 </dd>
               </div>
-              <div className="rounded-xl bg-[var(--surface-muted)]/60 border border-[var(--border)] p-3.5">
+              <div className="rounded-xl bg-[var(--surface-muted)]/60 border border-[var(--border)] py-2 px-2.5 md:p-3.5">
                 <dt className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
                   <NoteTypeIcon type="literature" className="w-4 h-4" />
                   <span>Literature</span>
@@ -298,7 +298,7 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
                   {stats.literature}
                 </dd>
               </div>
-              <div className="rounded-xl bg-[var(--surface-muted)]/60 border border-[var(--border)] p-3.5">
+              <div className="rounded-xl bg-[var(--surface-muted)]/60 border border-[var(--border)] py-2 px-2.5 md:p-3.5">
                 <dt className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
                   <NoteTypeIcon type="fleeting" className="w-4 h-4" />
                   <span>Fleeting</span>
@@ -329,11 +329,11 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2 md:gap-2.5">
               <button
                 type="button"
                 onClick={handleBackupJson}
-                className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] text-sm font-medium theme-cta rounded-xl transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 min-h-[40px] md:min-h-[44px] text-sm font-medium theme-cta rounded-xl transition-colors cursor-pointer"
               >
                 <IconDownload className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
                 <span>Backup (JSON)</span>
@@ -342,7 +342,7 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] text-sm font-medium text-[var(--text-primary)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 min-h-[40px] md:min-h-[44px] text-sm font-medium text-[var(--text-primary)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl transition-colors cursor-pointer"
               >
                 <IconUpload className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
                 <span>Restore (JSON)</span>
@@ -359,7 +359,7 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
             <button
               type="button"
               onClick={handleExportMarkdownZip}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 min-h-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--surface-muted)]/45 hover:bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 min-h-[40px] md:min-h-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--surface-muted)]/45 hover:bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl transition-colors cursor-pointer"
             >
               <IconFileText className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
               <span>Export Markdown (.zip)</span>
@@ -448,7 +448,7 @@ export const DataSettingsModal: React.FC<DataSettingsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmReset(true)}
-                className="inline-flex items-center gap-2 px-4 min-h-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--danger-fg)] border border-[var(--border)] hover:border-[var(--danger-border)] hover:bg-[var(--danger-bg)] rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 min-h-[40px] md:min-h-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--danger-fg)] border border-[var(--border)] hover:border-[var(--danger-border)] hover:bg-[var(--danger-bg)] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
               >
                 <IconRotate className="w-4 h-4" stroke={1.75} aria-hidden="true" />
                 <span>Reset Demo</span>

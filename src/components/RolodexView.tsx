@@ -580,7 +580,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
       aria-label="Vertical 3D Rolodex Wheel"
     >
       {/* Calm Touch-Sized Filter & Search Toolbar */}
-      <div className="relative z-20 bg-transparent flex flex-col md:flex-row md:items-center justify-between gap-2.5 md:gap-3 px-3.5 md:px-0 pb-2 md:pb-4 shrink-0">
+      <div className="relative z-40 bg-transparent flex flex-col md:flex-row md:items-center justify-between gap-2.5 md:gap-3 px-3.5 md:px-0 pb-2 md:pb-4 shrink-0">
         {/* Mobile (< 768px): Horizontally scrollable compact filter pills */}
         <div
           className="md:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap -mx-0.5 px-0.5"
@@ -716,9 +716,12 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
             <input
               type="text"
               value={searchQuery}
+              enterKeyHint="search"
               onChange={(e) => onSearchChange(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Escape' && searchQuery) {
+                if (e.key === 'Enter') {
+                  e.currentTarget.blur();
+                } else if (e.key === 'Escape' && searchQuery) {
                   e.preventDefault();
                   onSearchChange('');
                 }
@@ -727,7 +730,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                 SEARCH_SCOPE_OPTIONS.find((o) => o.value === searchScope)?.placeholder ??
                 'Search notes or #tags...'
               }
-              className="w-full min-w-0 flex-1 pl-10 pr-2 min-h-[44px] text-sm bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+              className="w-full min-w-0 flex-1 pl-10 pr-2 min-h-[44px] text-base md:text-sm bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
 
             {/* Inline Scope Dropdown Trigger */}
@@ -1059,7 +1062,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
 
             {/* Right-Side Vertical Quick-Flip Scrubber (absolute in right gutter, hidden during Edit mode) */}
             {!isCardEditing && (
-              <div className="absolute top-1/2 -translate-y-1/2 right-1 md:right-3.5 z-40">
+              <div className="absolute top-1/2 -translate-y-1/2 right-1 md:right-3.5 z-20">
                 <RolodexScrubber
                   deck={deck}
                   activeIndex={activeIndex}
