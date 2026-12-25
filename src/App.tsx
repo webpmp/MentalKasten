@@ -837,7 +837,7 @@ export default function App() {
         <footer
           className={`no-print border-t border-[var(--border)]/50 text-xs text-[var(--text-muted)] text-center px-4 shrink-0 ${
             !settingsViewOpen
-              ? 'py-2.5 pb-20 md:pb-2.5'
+              ? 'py-1.5 pb-20 md:pb-1.5'
               : 'py-4 pb-20 md:pb-4'
           }`}
         >

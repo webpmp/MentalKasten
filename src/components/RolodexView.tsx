@@ -820,7 +820,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
         >
           {/* Center Row: Dead-Center Cylindrical 3D Card Wheel + Absolute Right Gutter Scrubber */}
           <div className="relative w-full flex items-center justify-center">
-            <div className="flex flex-col items-center flex-1 max-w-[720px] min-w-0">
+            <div className="flex flex-col items-center flex-1 max-w-[560px] lg:max-w-[680px] mx-auto min-w-0">
               {/* 3D Perspective Cylindrical Wheel Stack */}
               <div
                 className={`w-full transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
@@ -1017,7 +1017,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
 
             {/* Right-Side Vertical Quick-Flip Scrubber (absolute in right gutter, hidden during Edit mode) */}
             {!isCardEditing && (
-              <div className="absolute top-1/2 -translate-y-1/2 right-4 sm:right-6 z-40">
+              <div className="absolute top-1/2 -translate-y-1/2 right-3.5 md:right-5 z-40">
                 <RolodexScrubber
                   deck={deck}
                   activeIndex={activeIndex}
@@ -1030,7 +1030,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
 
           {/* Mobile & Tablet Vertical Navigation Controls (↑ Prev / + CAPTURE / ↓ Next) */}
           {!isCardEditing && (
-            <div className="lg:hidden mt-2 mb-1 shrink-0 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30">
+            <div className="lg:hidden mt-5 mb-1.5 shrink-0 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30">
             <button
               type="button"
               onClick={() => stepDeck(-1)}
