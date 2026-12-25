@@ -133,6 +133,9 @@ interface SortableSlipRowProps {
   idx: number;
   isLast: boolean;
   isSelected: boolean;
+  isHighlighted?: boolean;
+  isDimmed?: boolean;
+  matchRank?: number;
   totalConnections: number;
   canDrag: boolean;
   onOpenCard: (id: string) => void;
@@ -143,6 +146,9 @@ const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
   idx,
   isLast,
   isSelected,
+  isHighlighted = false,
+  isDimmed = false,
+  matchRank = 0,
   totalConnections,
   canDrag,
   onOpenCard,
@@ -181,16 +187,25 @@ const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
       }`}
     >
       <div
-        style={cardStyle}
-        className={`slip-catalog-card w-full bg-[var(--surface)] border flex items-stretch ${
+        style={{
+          ...cardStyle,
+          transitionDelay: isHighlighted
+            ? `${Math.min(matchRank * 25, 150)}ms`
+            : '0ms',
+        }}
+        className={`slip-catalog-card transition-all duration-200 ease-out transform-gpu w-full bg-[var(--surface)] border border-b-0 flex items-stretch ${
           isDragging
-            ? 'min-h-[135px] rounded-t-xl rounded-b-none border-b-0 [mask-image:linear-gradient(to_bottom,black_60%,transparent_100%)]'
+            ? 'min-h-[135px] rounded-t-xl rounded-b-none [mask-image:linear-gradient(to_bottom,black_60%,transparent_100%)]'
             : isLast
-            ? 'rounded-t-xl rounded-b-none border-b-0 shadow-none pb-3'
-            : 'rounded-t-xl rounded-b-none'
+            ? 'rounded-t-xl rounded-b-none shadow-none pb-3'
+            : 'rounded-t-xl rounded-b-none pb-3.5'
         } ${
           isDragging
             ? 'border-[var(--border-strong)] shadow-[0_18px_36px_-10px_rgba(0,0,0,0.2)]'
+            : isHighlighted
+            ? `${!isLast ? '-translate-y-1.5 hover:-translate-y-1.5' : 'translate-y-0 hover:translate-y-0'} bg-[var(--surface)] border-[var(--text-primary)]/45 shadow-[0_-4px_12px_-2px_rgba(0,0,0,0.08)]`
+            : isDimmed
+            ? 'bg-[var(--surface)] border-[var(--border)]'
             : isSelected
             ? 'border-[var(--border-strong)] ring-2 ring-[var(--text-primary)]/10 shadow-[0_-4px_14px_-4px_rgba(0,0,0,0.1)]'
             : isLast
@@ -215,7 +230,9 @@ const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
               ? 'Hold or drag to reorder'
               : 'Switch to Custom Order to reorder'
           }
-          className={`min-w-[44px] flex items-center justify-center shrink-0 transition-colors focus:outline-none ${
+          className={`min-w-[44px] flex items-center justify-center shrink-0 transition-opacity duration-150 focus:outline-none ${
+            isDimmed ? 'opacity-45' : ''
+          } ${
             canDrag
               ? 'text-[var(--text-muted)]/65 hover:text-[var(--text-primary)] cursor-grab active:cursor-grabbing touch-none'
               : 'text-[var(--text-muted)]/25 cursor-not-allowed'
@@ -228,7 +245,9 @@ const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
           type="button"
           onClick={() => onOpenCard(card.id)}
           aria-label={`Open ${typeMeta.shortLabel} note ${card.id}: ${card.title || 'Untitled note'}`}
-          className={`flex-1 min-w-0 text-left pt-4 pr-4 sm:pr-5 pl-1 cursor-pointer min-h-[72px] ${
+          className={`flex-1 min-w-0 text-left pt-3.5 pr-4 sm:pr-5 pl-1 cursor-pointer min-h-[64px] transition-opacity duration-150 ${
+            isDimmed ? 'opacity-45' : ''
+          } ${
             isLast ? 'pb-4' : 'pb-7'
           }`}
         >
@@ -328,25 +347,10 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
   }, [notes]);
 
   const drawerCards = useMemo(() => {
-    let subset: Note[];
-    if (filter === 'archived') {
-      subset = notes.filter((n) => n.status === 'archived');
-    } else if (filter === 'all') {
-      subset = notes.filter((n) => n.status === 'active');
-    } else {
-      subset = notes.filter((n) => n.status === 'active' && n.type === filter);
-    }
-
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      subset = subset.filter(
-        (n) =>
-          n.id.toLowerCase().includes(q) ||
-          n.title.toLowerCase().includes(q) ||
-          n.content.toLowerCase().includes(q) ||
-          n.tags.some((t) => t.toLowerCase().includes(q))
-      );
-    }
+    const subset =
+      filter === 'archived'
+        ? notes.filter((n) => n.status === 'archived')
+        : notes.filter((n) => n.status === 'active');
 
     if (sortBy === 'folgezettel') {
       return [...subset].sort((a, b) => compareFolgezettelIds(a.id, b.id));
@@ -363,7 +367,29 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
       );
     }
     return sortNotesForDeck(subset, noteOrder);
-  }, [notes, noteOrder, filter, searchQuery, sortBy]);
+  }, [notes, noteOrder, filter, sortBy]);
+
+  const hasActiveFilter =
+    filter !== 'archived' && (Boolean(searchQuery.trim()) || filter !== 'all');
+
+  const matchedIdSet = useMemo(() => {
+    const set = new Set<string>();
+    const q = searchQuery.trim().toLowerCase();
+    for (const n of drawerCards) {
+      const typeOk =
+        filter === 'archived' || filter === 'all' || n.type === filter;
+      const queryOk =
+        !q ||
+        String(n.id ?? '').toLowerCase().includes(q) ||
+        String(n.title ?? '').toLowerCase().includes(q) ||
+        String(n.content ?? '').toLowerCase().includes(q) ||
+        (n.tags ?? []).some((t) => String(t).toLowerCase().includes(q));
+      if (typeOk && queryOk) set.add(n.id);
+    }
+    return set;
+  }, [drawerCards, filter, searchQuery]);
+
+  const matchCount = matchedIdSet.size;
 
   const activeNote = useMemo(() => {
     if (!selectedNoteId) return null;
@@ -629,18 +655,25 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                   }
                 }}
                 placeholder="Filter drawer..."
-                className="w-full pl-10 pr-10 min-h-[44px] text-sm bg-[var(--surface)] border border-[var(--border)] rounded-xl text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
+                className={`w-full pl-10 ${
+                  searchQuery.trim().length > 0 ? 'pr-28' : 'pr-10'
+                } min-h-[44px] text-sm bg-[var(--surface)] border border-[var(--border)] rounded-xl text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]`}
               />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => onSearchChange('')}
-                  aria-label="Clear filter"
-                  title="Clear filter (Esc)"
-                  className="min-w-[40px] min-h-[40px] absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-                >
-                  <IconX className="w-4 h-4" stroke={1.75} aria-hidden="true" />
-                </button>
+              {searchQuery.trim().length > 0 && (
+                <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                  <span className="font-mono tabular-nums text-[11px] text-[var(--text-muted)] whitespace-nowrap select-none">
+                    {matchCount} {matchCount === 1 ? 'match' : 'matches'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onSearchChange('')}
+                    aria-label="Clear filter"
+                    title="Clear filter (Esc)"
+                    className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                  >
+                    <IconX className="w-4 h-4" stroke={1.75} aria-hidden="true" />
+                  </button>
+                </div>
               )}
             </div>
 
@@ -681,7 +714,7 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                 </p>
                 <p className="text-sm text-[var(--text-secondary)] mt-1">
                   {filter === 'archived'
-                    ? 'Archived fleeting notes appear here after distillation.'
+                    ? 'Archived notes appear here when moved out of your active slip box.'
                     : 'Capture a new slip or switch tabs to browse other notes.'}
                 </p>
               </div>
@@ -695,25 +728,33 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                   items={drawerCards.map((c) => c.id)}
                   strategy={verticalListSortingStrategy}
                 >
-                  <div className="slip-catalog-stack flex flex-col overflow-hidden pt-2 pb-0">
-                    {drawerCards.map((card, idx) => {
-                      const isSelected = editorSheetOpen && activeNote?.id === card.id;
-                      const incomingCount = getBacklinks(card.id, notes).length;
-                      const totalConnections = card.links.length + incomingCount;
+                  <div className="slip-catalog-stack flex flex-col overflow-hidden pt-3.5 pb-0">
+                    {(() => {
+                      let nextMatchRank = 0;
+                      return drawerCards.map((card, idx) => {
+                        const isSelected = editorSheetOpen && activeNote?.id === card.id;
+                        const incomingCount = getBacklinks(card.id, notes).length;
+                        const totalConnections = card.links.length + incomingCount;
+                        const isMatch = hasActiveFilter && matchedIdSet.has(card.id);
+                        const matchRank = isMatch ? nextMatchRank++ : 0;
 
-                      return (
-                        <SortableSlipRow
-                          key={card.id}
-                          card={card}
-                          idx={idx}
-                          isLast={idx === drawerCards.length - 1}
-                          isSelected={isSelected}
-                          totalConnections={totalConnections}
-                          canDrag={canDrag}
-                          onOpenCard={handleOpenCard}
-                        />
-                      );
-                    })}
+                        return (
+                          <SortableSlipRow
+                            key={card.id}
+                            card={card}
+                            idx={idx}
+                            isLast={idx === drawerCards.length - 1}
+                            isSelected={isSelected}
+                            isHighlighted={isMatch}
+                            isDimmed={hasActiveFilter && !matchedIdSet.has(card.id)}
+                            matchRank={matchRank}
+                            totalConnections={totalConnections}
+                            canDrag={canDrag}
+                            onOpenCard={handleOpenCard}
+                          />
+                        );
+                      });
+                    })()}
                   </div>
                 </SortableContext>
               </DndContext>

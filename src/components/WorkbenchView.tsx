@@ -34,6 +34,7 @@ import {
   WorkbenchDraft,
 } from '../types/note';
 import { MarkdownView } from './MarkdownView';
+import { paginateMarkdownContent } from './PrintSheetRenderer';
 import {
   applyMarkdownFormat,
   MarkdownFormatAction,
@@ -250,8 +251,20 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
     };
   }, [cluster, inspectedNodeId]);
 
-  const wordCount = useMemo(() => countWords(draft.content), [draft.content]);
-  const readMinutes = Math.max(1, Math.ceil(wordCount / 220));
+  const wordCount = useMemo(() => {
+    const combined = `${draft.title}\n${draft.content}`;
+    const visible = combined
+      .replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, '$1')
+      .replace(/\[\[([^\]]+)\]\]/g, '$1')
+      .replace(/[#*=`>]/g, ' ');
+    const trimmed = visible.trim();
+    return trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+  }, [draft.title, draft.content]);
+  const draftPages = useMemo(
+    () => paginateMarkdownContent(draft.content, 500),
+    [draft.content]
+  );
+  const cardCount = Math.max(1, draftPages.length);
 
   const appendNoteToDraft = (note: Note) => {
     const snippet = formatSnippetForDraft(note);
@@ -575,24 +588,21 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
         {/* Draft Sheet Toolbar */}
         <div className="px-4 sm:px-6 py-2.5 border-b border-[var(--border)]/70 flex flex-wrap items-center justify-between gap-2 bg-[var(--surface-muted)]/45 shrink-0">
           <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)] tabular-nums">
-            <span className="font-semibold text-[var(--text-primary)]">Draft</span>
-            <span className="text-[var(--border-strong)]" aria-hidden="true">
-              ·
-            </span>
             <span className="text-[var(--text-secondary)]">
               {saveStatus === 'saving' ? 'Saving...' : 'Saved'}
             </span>
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               ·
             </span>
-            <span>{wordCount} words</span>
-            <span
-              className="hidden sm:inline text-[var(--border-strong)]"
-              aria-hidden="true"
-            >
+            <span>
+              {wordCount} {wordCount === 1 ? 'word' : 'words'}
+            </span>
+            <span className="text-[var(--border-strong)]" aria-hidden="true">
               ·
             </span>
-            <span className="hidden sm:inline">{readMinutes} min read</span>
+            <span>
+              {cardCount} {cardCount === 1 ? 'card' : 'cards'}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -601,10 +611,10 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
               onClick={() => setDrawerOpen((v) => !v)}
               aria-expanded={drawerOpen}
               aria-controls="workbench-reference-drawer"
-              className={`inline-flex items-center gap-1.5 px-3.5 min-h-[44px] text-sm font-medium rounded-full border transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3 min-h-[44px] text-sm font-medium rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
                 drawerOpen
-                  ? 'theme-cta border-transparent'
-                  : 'bg-[var(--surface)] text-[var(--text-primary)] border-[var(--border)] hover:bg-[var(--surface-muted)] shadow-2xs'
+                  ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
               }`}
             >
               <IconStack2 className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
@@ -655,11 +665,11 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
               type="button"
               onClick={onSaveDraftAsCard}
               disabled={!draft.title.trim() && !draft.content.trim()}
-              title="Save draft as a new Permanent note in Slip Box"
-              className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] text-sm font-medium rounded-full border border-[color-mix(in_srgb,var(--perm-accent)_28%,var(--border))] bg-[color-mix(in_srgb,var(--perm-accent)_12%,var(--surface))] hover:bg-[color-mix(in_srgb,var(--perm-accent)_18%,var(--surface))] text-[var(--perm-accent)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+              title="Save synthesis as a new Permanent note in Slip Box"
+              className="inline-flex items-center gap-1.5 px-3 min-h-[44px] text-sm font-medium rounded-xl transition-colors cursor-pointer whitespace-nowrap text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <IconFilePlus className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-              <span>Save Note</span>
+              <span>Save to Box</span>
             </button>
 
             {confirmClear ? (
@@ -732,11 +742,35 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           ) : isPreview ? (
             <div className="flex-1 flex flex-col">
               <div className="max-w-[68ch]">
-                <MarkdownView
-                  content={draft.content}
-                  notesMap={notesMap}
-                  onNavigateNote={onInspectNoteInSlipBox}
-                />
+                {draftPages.length <= 1 ? (
+                  <MarkdownView
+                    content={draft.content}
+                    notesMap={notesMap}
+                    onNavigateNote={onInspectNoteInSlipBox}
+                  />
+                ) : (
+                  draftPages.map((chunk, idx) => (
+                    <React.Fragment key={idx}>
+                      <MarkdownView
+                        content={chunk}
+                        notesMap={notesMap}
+                        onNavigateNote={onInspectNoteInSlipBox}
+                      />
+                      {idx < draftPages.length - 1 && (
+                        <div
+                          aria-live="polite"
+                          className="my-3 flex items-center gap-2.5 text-[11px] font-mono tabular-nums text-[var(--text-muted)] print:hidden"
+                        >
+                          <span className="flex-1 border-t border-dashed border-[var(--border-strong)]" />
+                          <span>
+                            Continues on Card {idx + 2} ({idx + 2}/{draftPages.length})
+                          </span>
+                          <span className="flex-1 border-t border-dashed border-[var(--border-strong)]" />
+                        </div>
+                      )}
+                    </React.Fragment>
+                  ))
+                )}
               </div>
               {draft.sketches && draft.sketches.length > 0 && (
                 <div className="mt-6 pt-5 border-t border-[var(--border)]/60">
@@ -781,22 +815,6 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           )}
         </div>
 
-        {/* Non-blocking Print Cut-Off Line (shown only when Print Guides is ON and draft ≥ 80% of limit) */}
-        {showPrintGuides && draft.content.length >= 400 && (
-          <div
-            aria-live="polite"
-            className="px-5 sm:px-10 py-1.5 flex items-center gap-2.5 text-[11px] font-mono tabular-nums text-[var(--text-muted)] print:hidden shrink-0"
-          >
-            <span className="flex-1 border-t border-dashed border-[var(--border-strong)]" />
-            <span className={draft.content.length > 500 ? 'text-[var(--danger-fg)]' : ''}>
-              {draft.content.length > 500
-                ? `Print limit (~500 chars) · +${draft.content.length - 500} chars past limit`
-                : `Print limit (~500 chars) · ${draft.content.length}/500`}
-            </span>
-            <span className="flex-1 border-t border-dashed border-[var(--border-strong)]" />
-          </div>
-        )}
-
         {/* Touch-Friendly Markdown Formatting Toolbar (visible while drafting or using link picker) */}
         {!isPreview && !isSketching && (isDraftFocused || wikiPicker !== null) && (
           <MarkdownToolbar onFormat={handleDraftMarkdownFormat} />
@@ -828,7 +846,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           <aside
             id="workbench-reference-drawer"
             role="dialog"
-            aria-label="Reference Notes Drawer"
+            aria-label="Linked Notes Drawer"
             className="fixed inset-0 sm:inset-auto sm:top-16 sm:right-0 sm:bottom-0 z-50 w-full sm:w-[400px] lg:w-[420px] bg-[var(--surface)] sm:border-l border-[var(--border)] shadow-2xl flex flex-col"
           >
             {/* Drawer Header */}
@@ -840,7 +858,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                   aria-hidden="true"
                 />
                 <h2 className="text-base font-semibold text-[var(--text-primary)] truncate">
-                  Reference Notes
+                  Linked Notes
                 </h2>
               </div>
               <button
