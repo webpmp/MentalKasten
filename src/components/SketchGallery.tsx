@@ -160,8 +160,8 @@ export const SketchGallery: React.FC<SketchGalleryProps> = ({
         {items.map((item) => (
           <div
             key={item.key}
-            className={`group relative rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]/35 hover:border-[var(--border-strong)] transition-colors overflow-hidden ${
-              compact ? 'shrink-0 w-44 h-24' : 'w-full'
+            className={`group relative rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]/35 hover:border-[var(--border-strong)] transition-colors overflow-hidden ${
+              compact ? 'shrink-0 w-32 h-16 p-2' : 'w-full'
             }`}
           >
             <button
@@ -179,7 +179,7 @@ export const SketchGallery: React.FC<SketchGalleryProps> = ({
                 src={item.dataUrl}
                 alt={item.label}
                 className={`object-contain select-none ${
-                  compact ? 'max-h-20 max-w-full' : 'max-h-48 max-w-full'
+                  compact ? 'max-h-12 max-w-full' : 'max-h-48 max-w-full'
                 }`}
               />
 
