@@ -635,7 +635,7 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
         </div>
 
         {/* Full-Width Centered Archival Drawer Container */}
-        <div className="rounded-2xl bg-[var(--surface-muted)]/80 border border-[var(--border)] p-3.5 sm:p-5 pb-0 sm:pb-0 shadow-[inset_0_2px_10px_rgba(0,0,0,0.03)] overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-[var(--surface-muted)]/80 border border-[var(--border)] p-3.5 sm:p-5 pb-0 sm:pb-0 shadow-[inset_0_2px_10px_rgba(0,0,0,0.03)] overflow-hidden">
           {/* Search, Sort & Add Slip Row */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 mb-4">
             <div className="relative flex items-center flex-1 min-w-[180px]">
@@ -728,7 +728,7 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                   items={drawerCards.map((c) => c.id)}
                   strategy={verticalListSortingStrategy}
                 >
-                  <div className="slip-catalog-stack flex flex-col overflow-hidden pt-3.5 pb-0">
+                  <div className="slip-catalog-stack flex-1 min-h-0 flex flex-col overflow-y-auto pt-3.5 pb-0 paper-scroll">
                     {(() => {
                       let nextMatchRank = 0;
                       return drawerCards.map((card, idx) => {

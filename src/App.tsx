@@ -628,7 +628,7 @@ export default function App() {
     <>
       <div
         className={`no-print flex flex-col app-canvas text-[var(--text-primary)] ${
-          !settingsViewOpen && state.activeView === 'rolodex'
+          !settingsViewOpen
             ? 'h-[100dvh] overflow-hidden'
             : 'min-h-dvh'
         }`}
@@ -744,7 +744,7 @@ export default function App() {
         </header>
 
         {/* Active View Workspace */}
-        <main className="flex-1 flex flex-col">
+        <main className="flex-1 min-h-0 flex flex-col overflow-hidden">
           {settingsViewOpen ? (
             <SettingsView
               notes={state.notes}
@@ -835,9 +835,9 @@ export default function App() {
 
         {/* Minimal Copyright Footer */}
         <footer
-          className={`no-print border-t border-[var(--border)]/50 text-xs text-[var(--text-muted)] text-center px-4 ${
-            !settingsViewOpen && state.activeView === 'rolodex'
-              ? 'py-2 mt-1 pb-20 md:pb-3 shrink-0'
+          className={`no-print border-t border-[var(--border)]/50 text-xs text-[var(--text-muted)] text-center px-4 shrink-0 ${
+            !settingsViewOpen
+              ? 'py-2.5 pb-20 md:pb-2.5'
               : 'py-4 pb-20 md:pb-4'
           }`}
         >
