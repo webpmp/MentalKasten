@@ -820,7 +820,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
         >
           {/* Center Row: Dead-Center Cylindrical 3D Card Wheel + Absolute Right Gutter Scrubber */}
           <div className="relative w-full flex items-center justify-center">
-            <div className="flex flex-col items-center flex-1 max-w-[560px] lg:max-w-[680px] mx-auto min-w-0">
+            <div className="flex flex-col items-center flex-1 max-w-[660px] lg:max-w-[700px] mx-auto min-w-0">
               {/* 3D Perspective Cylindrical Wheel Stack */}
               <div
                 className={`w-full transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
@@ -1017,7 +1017,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
 
             {/* Right-Side Vertical Quick-Flip Scrubber (absolute in right gutter, hidden during Edit mode) */}
             {!isCardEditing && (
-              <div className="absolute top-1/2 -translate-y-1/2 right-3.5 md:right-5 z-40">
+              <div className="absolute top-1/2 -translate-y-1/2 right-2.5 sm:right-3.5 z-40">
                 <RolodexScrubber
                   deck={deck}
                   activeIndex={activeIndex}
