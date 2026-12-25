@@ -351,7 +351,7 @@ export const PrintCardItem: React.FC<PrintCardItemProps> = ({
           {/* Print-only cross-reference for companion sketch card(s) */}
           {options.showAttachment && note.sketches && note.sketches.length > 0 && (
             <div
-              className={`mt-1 pt-0.5 inline-flex items-center gap-1.5 font-mono text-[#222] shrink-0 ${
+              className={`mt-1 pt-2 space-y-1 inline-flex items-center gap-1.5 font-mono text-[#222] shrink-0 ${
                 isPreview
                   ? isSingleCard
                     ? 'text-[9.5px]'

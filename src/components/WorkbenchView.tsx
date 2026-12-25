@@ -6,6 +6,7 @@ import {
   IconCircleCheck,
   IconCopy,
   IconDownload,
+  IconEraser,
   IconEye,
   IconFilePlus,
   IconGitBranch,
@@ -699,11 +700,11 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmClear(true)}
-                className="w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--danger-fg)] hover:bg-[var(--danger-bg)] rounded-xl transition-colors cursor-pointer"
+                className="w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-xl transition-colors cursor-pointer"
                 title="Clear draft"
                 aria-label="Clear draft"
               >
-                <IconTrash className="w-4 h-4" stroke={1.75} />
+                <IconEraser className="w-4 h-4" stroke={1.75} />
               </button>
             )}
           </div>

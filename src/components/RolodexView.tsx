@@ -1028,7 +1028,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
 
           {/* Mobile & Tablet Vertical Navigation Controls (↑ Prev / + CAPTURE / ↓ Next) */}
           {!isCardEditing && (
-            <div className="lg:hidden mt-3 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30">
+            <div className="lg:hidden mt-2 mb-1 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30">
             <button
               type="button"
               onClick={() => stepDeck(-1)}

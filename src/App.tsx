@@ -837,7 +837,7 @@ export default function App() {
         <footer
           className={`no-print border-t border-[var(--border)]/50 text-xs text-[var(--text-muted)] text-center px-4 ${
             !settingsViewOpen && state.activeView === 'rolodex'
-              ? 'py-2 mt-1 pb-20 md:pb-2 shrink-0'
+              ? 'py-2 mt-1 pb-20 md:pb-3 shrink-0'
               : 'py-4 pb-20 md:pb-4'
           }`}
         >

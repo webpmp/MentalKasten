@@ -534,7 +534,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 onKeyUp={recordBodySelection}
                 onClick={recordBodySelection}
                 onBlur={recordBodySelection}
-                placeholder="Write in Markdown (or use Apple Pencil Scribble)... Type [[ to link a note."
+                placeholder="Write in Markdown (Apple Pencil Scribble converts to text; attach freehand sketches on the card)... Type [[ to link a note."
                 className="w-full flex-1 min-h-[260px] bg-transparent resize-none text-base sm:text-[17px] leading-relaxed text-[var(--text-primary)]/90 placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </div>
