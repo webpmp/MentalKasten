@@ -338,17 +338,17 @@ export const RolodexScrubber: React.FC<RolodexScrubberProps> = ({
             />
           </motion.div>
 
-          {/* Subtle Desktop Landmark Labels beside track */}
+          {/* Subtle Desktop/iPad Landmark Labels on left side of track */}
           {landmarks.length > 0 && (
             <div
               aria-hidden="true"
-              className="hidden md:block absolute inset-y-4 left-[calc(100%+6px)] pointer-events-none"
+              className="hidden md:block absolute inset-y-4 right-[calc(100%+6px)] pointer-events-none"
             >
               {landmarks.map((lm) => (
                 <span
                   key={lm.label}
                   style={{ top: `${lm.ratio * 100}%` }}
-                  className="absolute left-0 -translate-y-1/2 font-mono text-[10px] leading-none text-[var(--text-muted)] whitespace-nowrap"
+                  className="absolute right-0 -translate-y-1/2 font-mono text-[10px] leading-none text-[var(--text-muted)] text-right whitespace-nowrap"
                 >
                   {lm.label}
                 </span>
