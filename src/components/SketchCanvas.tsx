@@ -495,7 +495,7 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(
 
       const rect = container.getBoundingClientRect();
       const width = Math.max(240, Math.floor(rect.width));
-      const height = canvasHeight;
+      const height = Math.max(180, Math.floor(rect.height));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
       canvasDimsRef.current = { width, height };
@@ -1238,7 +1238,7 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(
         {/* Pressure-Sensitive HTML5 Drawing & Diagram Canvas */}
         <div
           ref={containerRef}
-          className={`relative w-full flex-1 min-h-0 md:min-h-[240px] rounded-xl border border-[var(--border)] overflow-hidden select-none ${
+          className={`relative w-full flex-1 min-h-0 md:min-h-[240px] rounded-xl border border-[var(--border)] overflow-hidden select-none touch-none overscroll-none ${
             showDotGrid ? 'handwrite-dot-grid' : 'bg-[var(--surface)]'
           }`}
         >
