@@ -14,6 +14,7 @@ import {
   IconArrowForwardUp,
   IconArrowUpRight,
   IconBrush,
+  IconChevronDown,
   IconCircle,
   IconEraser,
   IconGridDots,
@@ -368,6 +369,24 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(
     const [penColor, setPenColor] = useState<string>('#1C1917');
     const [hexInput, setHexInput] = useState<string>('#1C1917');
     const [colorMenuOpen, setColorMenuOpen] = useState(false);
+    const [mobileToolMenuOpen, setMobileToolMenuOpen] = useState(false);
+    const [mobileStrokeMenuOpen, setMobileStrokeMenuOpen] = useState(false);
+    const mobileToolRef = useRef<HTMLDivElement | null>(null);
+    const mobileStrokeRef = useRef<HTMLDivElement | null>(null);
+
+    useEffect(() => {
+      if (!mobileToolMenuOpen && !mobileStrokeMenuOpen) return;
+      const handlePointerDown = (e: PointerEvent) => {
+        if (mobileToolMenuOpen && mobileToolRef.current && !mobileToolRef.current.contains(e.target as Node)) {
+          setMobileToolMenuOpen(false);
+        }
+        if (mobileStrokeMenuOpen && mobileStrokeRef.current && !mobileStrokeRef.current.contains(e.target as Node)) {
+          setMobileStrokeMenuOpen(false);
+        }
+      };
+      document.addEventListener('pointerdown', handlePointerDown);
+      return () => document.removeEventListener('pointerdown', handlePointerDown);
+    }, [mobileToolMenuOpen, mobileStrokeMenuOpen]);
     const [colorMenuPos, setColorMenuPos] = useState<{
       top: number;
       left: number;
@@ -876,13 +895,204 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(
           )
         : null;
 
+    const activeToolMeta = TOOL_OPTIONS.find((t) => t.id === tool) ?? TOOL_OPTIONS[0];
+    const ActiveToolIcon = activeToolMeta.icon;
+    const activeStrokeMeta =
+      STROKE_WIDTH_OPTIONS.find((s) => s.id === strokeWidth) ?? STROKE_WIDTH_OPTIONS[1];
+
     return (
-      <div className="space-y-3">
-        {/* Compact Single-Row Sketch Toolbar: Tools Pill + Style Controls + History */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-0.5 px-0.5">
+      <div className="flex-1 min-h-0 flex flex-col justify-between gap-2.5 md:gap-3">
+        {/* Mobile Compact Non-Scrolling 7-Control Sketch Toolbar (< 768px) */}
+        <div className="md:hidden shrink-0 flex items-center justify-between gap-1 py-0.5">
+          {/* 1. Tool Dropdown Button */}
+          <div ref={mobileToolRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileToolMenuOpen((v) => !v);
+                setMobileStrokeMenuOpen(false);
+                setColorMenuOpen(false);
+              }}
+              aria-haspopup="listbox"
+              aria-expanded={mobileToolMenuOpen}
+              aria-label={`Tool: ${activeToolMeta.label}`}
+              title={`Tool: ${activeToolMeta.label}`}
+              className="h-9 px-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] inline-flex items-center gap-1 text-[var(--text-primary)] cursor-pointer"
+            >
+              <ActiveToolIcon className="w-4 h-4" stroke={1.75} aria-hidden="true" />
+              <IconChevronDown className="w-3 h-3 text-[var(--text-muted)]" stroke={1.75} aria-hidden="true" />
+            </button>
+            {mobileToolMenuOpen && (
+              <div
+                role="listbox"
+                aria-label="Sketch drawing tool"
+                className="absolute left-0 top-[calc(100%+6px)] z-50 w-40 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-lg p-1"
+              >
+                {TOOL_OPTIONS.map((item) => {
+                  const Icon = item.icon;
+                  const active = tool === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      onClick={() => {
+                        setTool(item.id);
+                        setMobileToolMenuOpen(false);
+                      }}
+                      className={`w-full px-2.5 min-h-[38px] rounded-lg flex items-center gap-2 text-xs font-medium cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]/60'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* 2. Ink Color Picker Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileToolMenuOpen(false);
+              setMobileStrokeMenuOpen(false);
+              setColorMenuOpen((v) => !v);
+            }}
+            aria-haspopup="dialog"
+            aria-expanded={colorMenuOpen}
+            aria-label={`Stroke color (${penColor})`}
+            title="Choose stroke color"
+            className="w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] inline-flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <span
+              className={`w-5 h-5 rounded-full ring-2 ring-offset-2 ring-[var(--text-primary)]/25 ring-offset-[var(--surface)] ${
+                isLightHex(penColor)
+                  ? 'border border-[var(--border-strong)]'
+                  : 'border border-black/10'
+              } ${tool === 'eraser' ? 'opacity-50' : ''}`}
+              style={{ backgroundColor: penColor }}
+              aria-hidden="true"
+            />
+          </button>
+
+          {/* 3. Stroke Thickness Dropdown Button */}
+          <div ref={mobileStrokeRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileStrokeMenuOpen((v) => !v);
+                setMobileToolMenuOpen(false);
+                setColorMenuOpen(false);
+              }}
+              aria-haspopup="listbox"
+              aria-expanded={mobileStrokeMenuOpen}
+              aria-label={`Stroke width: ${activeStrokeMeta.label}`}
+              title={`Stroke width: ${activeStrokeMeta.label}`}
+              className="h-9 px-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] inline-flex items-center gap-1 text-[var(--text-primary)] cursor-pointer"
+            >
+              <span className="w-4 h-4 inline-flex items-center justify-center">
+                <span className={`${activeStrokeMeta.dotClass} rounded-full bg-current`} aria-hidden="true" />
+              </span>
+              <IconChevronDown className="w-3 h-3 text-[var(--text-muted)]" stroke={1.75} aria-hidden="true" />
+            </button>
+            {mobileStrokeMenuOpen && (
+              <div
+                role="listbox"
+                aria-label="Stroke width"
+                className="absolute left-1/2 -translate-x-1/2 top-[calc(100%+6px)] z-50 rounded-xl bg-[var(--surface)] border border-[var(--border)] shadow-lg p-1 flex items-center gap-1"
+              >
+                {STROKE_WIDTH_OPTIONS.map((opt) => {
+                  const active = strokeWidth === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      aria-label={opt.label}
+                      title={opt.label}
+                      onClick={() => {
+                        setStrokeWidth(opt.id);
+                        setMobileStrokeMenuOpen(false);
+                      }}
+                      className={`w-9 h-9 rounded-lg inline-flex items-center justify-center cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]/60'
+                      }`}
+                    >
+                      <span className={`${opt.dotClass} rounded-full bg-current`} aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* 4. Grid Toggle */}
+          <button
+            type="button"
+            onClick={() => setShowDotGrid((v) => !v)}
+            aria-pressed={showDotGrid}
+            aria-label="Toggle dot grid"
+            title="Toggle dot grid"
+            className={`w-9 h-9 inline-flex items-center justify-center rounded-xl border transition-colors cursor-pointer shrink-0 ${
+              showDotGrid
+                ? 'theme-cta border-transparent'
+                : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)]'
+            }`}
+          >
+            <IconGridDots className="w-4 h-4" stroke={1.75} aria-hidden="true" />
+          </button>
+
+          {/* 5. Undo */}
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={elements.length === 0}
+            aria-label="Undo last stroke or shape"
+            title="Undo"
+            className="w-9 h-9 rounded-xl inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] disabled:opacity-35 cursor-pointer transition-colors shrink-0"
+          >
+            <IconArrowBackUp className="w-4 h-4" stroke={1.75} />
+          </button>
+
+          {/* 6. Redo */}
+          <button
+            type="button"
+            onClick={handleRedo}
+            disabled={redoStack.length === 0}
+            aria-label="Redo last stroke or shape"
+            title="Redo"
+            className="w-9 h-9 rounded-xl inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] disabled:opacity-35 cursor-pointer transition-colors shrink-0"
+          >
+            <IconArrowForwardUp className="w-4 h-4" stroke={1.75} />
+          </button>
+
+          {/* 7. Clear */}
+          <button
+            type="button"
+            onClick={handleClear}
+            disabled={elements.length === 0}
+            aria-label="Clear sketch canvas"
+            title="Clear canvas"
+            className="w-9 h-9 rounded-xl inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--danger-fg)] hover:bg-[var(--danger-bg)] disabled:opacity-35 cursor-pointer transition-colors shrink-0"
+          >
+            <IconTrash className="w-4 h-4" stroke={1.75} />
+          </button>
+        </div>
+
+        {/* Desktop & Tablet Expanded Sketch Toolbar (>= 768px) */}
+        <div className="hidden md:flex shrink-0 items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-0.5 px-0.5">
           {/* 1. Tools Pill Group: Pen, Line, Arrow, Rectangle, Circle, Eraser */}
           <div
-            className="inline-flex items-center p-1 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] shrink-0"
+            className="inline-flex items-center p-1 gap-0.5 md:gap-0 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] shrink-0"
             role="radiogroup"
             aria-label="Sketch drawing tool"
           >
@@ -904,7 +1114,7 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(
                     aria-label={item.label}
                     title={item.title}
                     onClick={() => setTool(item.id)}
-                    className={`w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full transition-all cursor-pointer ${
+                    className={`w-8 h-8 md:w-11 md:h-11 md:min-h-[44px] md:min-w-[44px] inline-flex items-center justify-center rounded-full transition-all cursor-pointer ${
                       active
                         ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -926,14 +1136,14 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(
             aria-expanded={colorMenuOpen}
             aria-label={`Stroke color (${penColor})`}
             title="Choose stroke color"
-            className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+            className={`w-8 h-8 md:w-11 md:h-11 md:min-h-[44px] md:min-w-[44px] rounded-full border inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
               colorMenuOpen
                 ? 'bg-[var(--surface)] border-[var(--text-primary)]/40 shadow-xs'
                 : 'bg-[var(--surface-muted)] border-[var(--border)] hover:border-[var(--border-strong)]'
             }`}
           >
             <span
-              className={`w-6 h-6 rounded-full ring-2 ring-offset-2 ring-[var(--text-primary)]/25 ring-offset-[var(--surface)] transition-transform ${
+              className={`w-5 h-5 md:w-6 md:h-6 rounded-full ring-2 ring-offset-2 ring-[var(--text-primary)]/25 ring-offset-[var(--surface)] transition-transform ${
                 isLightHex(penColor)
                   ? 'border border-[var(--border-strong)]'
                   : 'border border-black/10'
@@ -1028,10 +1238,9 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(
         {/* Pressure-Sensitive HTML5 Drawing & Diagram Canvas */}
         <div
           ref={containerRef}
-          className={`relative w-full rounded-xl border border-[var(--border)] overflow-hidden select-none ${
+          className={`relative w-full flex-1 min-h-0 md:min-h-[240px] rounded-xl border border-[var(--border)] overflow-hidden select-none ${
             showDotGrid ? 'handwrite-dot-grid' : 'bg-[var(--surface)]'
           }`}
-          style={{ height: `${canvasHeight}px` }}
         >
           <canvas
             ref={canvasRef}
@@ -1048,14 +1257,7 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(
           {elements.length === 0 && !activeElement && (
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-4">
               <p className="text-sm font-medium text-[var(--text-secondary)]">
-                {tool === 'pen' || tool === 'eraser'
-                  ? penOnly
-                    ? 'Sketch diagrams or illustrations with Apple Pencil'
-                    : 'Sketch diagrams or illustrations freely'
-                  : 'Drag to draw a shape (hold Shift to constrain)'}
-              </p>
-              <p className="text-sm text-[var(--text-muted)] mt-1">
-                Tap “Insert Sketch” to attach as a clean transparent drawing
+                Sketch diagrams or illustrations freely
               </p>
             </div>
           )}
@@ -1068,14 +1270,14 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(
         )}
 
         {/* Canvas Footer Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 pt-2">
           {hasTouch ? (
             <button
               type="button"
               onClick={() => setPenOnly((v) => !v)}
               aria-pressed={penOnly}
               title="Restrict drawing to Apple Pencil / stylus so your palm or finger can scroll"
-              className={`inline-flex items-center gap-1.5 px-3.5 min-h-[44px] text-sm font-medium rounded-full border transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+              className={`hidden md:inline-flex items-center gap-1.5 px-3.5 min-h-[44px] text-sm font-medium rounded-full border transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                 penOnly
                   ? 'badge-literature'
                   : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)] hover:bg-[var(--surface-muted)]'
@@ -1084,7 +1286,7 @@ export const SketchCanvas = forwardRef<SketchCanvasHandle, SketchCanvasProps>(
               <span>{penOnly ? 'Stylus Only' : 'Touch + Stylus'}</span>
             </button>
           ) : (
-            <span className="text-xs sm:text-sm text-[var(--text-muted)] min-h-[44px] inline-flex items-center">
+            <span className="hidden md:inline-flex text-xs sm:text-sm text-[var(--text-muted)] min-h-[44px] items-center">
               Saves as a transparent drawing alongside your note
             </span>
           )}

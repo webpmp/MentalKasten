@@ -769,7 +769,11 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
       }`}
     >
       {/* Calm Minimalist Card Header: Type Pill + Sketch + Preview + More */}
-      <div className="shrink-0 flex items-center justify-between gap-2 px-4 sm:px-7 py-3 border-b border-[var(--border)]/70">
+      <div
+        className={`${
+          bodyMode === 'sketch' ? 'hidden' : 'flex'
+        } shrink-0 items-center justify-between gap-2 px-4 sm:px-7 py-3 border-b border-[var(--border)]/70`}
+      >
         <div className="flex items-center gap-2.5 min-w-0">
           <TouchSelect
             id={`note-type-${note.id}`}
@@ -856,7 +860,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
             }`}
             title={bodyMode === 'preview' ? 'Edit' : 'Preview'}
           >
-            {bodyMode === 'preview' ? (
+            {bodyMode === 'sketch' ? null : bodyMode === 'preview' ? (
               <>
                 <IconPencil className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
                 <span className="hidden md:inline">Edit</span>
@@ -1087,7 +1091,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               : 'min-h-[340px] pt-6 pb-5'
           }`}
         >
-          {bodyMode === 'preview' ? (
+          {bodyMode === 'sketch' ? null : bodyMode === 'preview' ? (
             <h2
               onPointerDown={handlePreviewPointerDown}
               onPointerMove={handlePreviewPointerMove}
@@ -1112,7 +1116,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
           )}
 
           {/* Borderless, Editorial Source Line for Literature Notes */}
-          {bodyMode === 'preview' ? (
+          {bodyMode === 'sketch' ? null : bodyMode === 'preview' ? (
             note.source?.trim() ? (
               <div
                 onPointerDown={handlePreviewPointerDown}
@@ -1164,7 +1168,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
                 onTouchMove={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
                 onPointerMove={(e) => e.stopPropagation()}
-                className="flex-1 min-h-0 overflow-y-auto overscroll-contain paper-scroll"
+                className="flex-1 min-h-0 flex flex-col overflow-hidden overscroll-contain paper-scroll"
               >
                 <SketchCanvas
                   ref={sketchCanvasRef}
@@ -1316,7 +1320,11 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
       )}
 
       {/* Metadata Footer Bar: opens Overlay Sheet in Rolodex, or expands inline in Slip Box */}
-      <div className="shrink-0 border-t border-[var(--border)]/70 rounded-b-2xl overflow-hidden bg-[var(--surface-muted)]/35">
+      <div
+        className={`${
+          bodyMode === 'sketch' ? 'hidden' : ''
+        } shrink-0 border-t border-[var(--border)]/70 rounded-b-2xl overflow-hidden bg-[var(--surface-muted)]/35`}
+      >
         <div className="w-full px-5 sm:px-8 min-h-[52px] flex items-center justify-between gap-3">
           {/* Left: Manage tags trigger + clickable #tag search buttons */}
           <div className="flex items-center gap-1.5 min-w-0 font-mono text-xs text-[var(--text-muted)]">

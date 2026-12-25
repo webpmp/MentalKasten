@@ -744,25 +744,27 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
 
         {/* Generous Manuscript Paper Interior */}
         <div className="flex-1 min-h-0 overflow-y-auto flex flex-col px-5 sm:px-10 py-6 sm:py-8 pb-20 md:pb-8">
-          <textarea
-            ref={titleRef}
-            rows={1}
-            value={draft.title}
-            onChange={(e) => {
-              onUpdateDraft({ title: e.target.value });
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                e.currentTarget.blur();
-              }
-            }}
-            placeholder="Essay, talk, or synthesis title..."
-            className="w-full shrink-0 [field-sizing:content] resize-none overflow-hidden bg-transparent font-serif text-xl sm:text-[30px] font-medium tracking-tight leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/60 focus:outline-none py-1 pb-4 mb-6 border-b border-[var(--border)]/70"
-          />
+          {!isSketching && (
+            <textarea
+              ref={titleRef}
+              rows={1}
+              value={draft.title}
+              onChange={(e) => {
+                onUpdateDraft({ title: e.target.value });
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+              }}
+              placeholder="Essay, talk, or synthesis title..."
+              className="w-full shrink-0 [field-sizing:content] resize-none overflow-hidden bg-transparent font-serif text-xl sm:text-[30px] font-medium tracking-tight leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/60 focus:outline-none py-1 pb-4 mb-6 border-b border-[var(--border)]/70"
+            />
+          )}
 
           {isSketching ? (
-            <div className="flex-1 min-h-[340px] flex flex-col">
+            <div className="flex-1 min-h-[220px] md:min-h-[340px] flex flex-col">
               <SketchCanvas
                 onInsertSketch={handleInsertSketch}
                 onCancel={() => setIsSketching(false)}

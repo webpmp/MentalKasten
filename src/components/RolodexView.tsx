@@ -576,11 +576,12 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
 
   return (
     <section
-      className="flex flex-col flex-1 min-h-0 w-full max-w-[1200px] mx-auto px-0 md:px-6 pt-3 md:pt-6 pb-[calc(60px+env(safe-area-inset-bottom))] md:pb-14 overflow-hidden md:overflow-x-clip"
+      className="flex flex-col flex-1 min-h-0 w-full max-w-[1200px] mx-auto px-0 md:px-6 pt-2 md:pt-6 pb-[calc(60px+env(safe-area-inset-bottom))] md:pb-14 overflow-hidden md:overflow-x-clip"
       aria-label="Vertical 3D Rolodex Wheel"
     >
       {/* Calm Touch-Sized Filter & Search Toolbar */}
-      <div className="relative z-40 bg-transparent flex flex-col md:flex-row md:items-center justify-between gap-2.5 md:gap-3 px-3.5 md:px-0 pb-2 md:pb-4 shrink-0">
+      {!isCardEditing && (
+        <div className="relative z-40 bg-transparent flex flex-col md:flex-row md:items-center justify-between gap-2.5 md:gap-3 px-3.5 md:px-0 pb-2 md:pb-4 shrink-0">
         {/* Mobile (< 768px): Horizontally scrollable compact filter pills */}
         <div
           className="md:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap -mx-0.5 px-0.5"
@@ -804,7 +805,8 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
             )}
           </div>
         </div>
-      </div>
+        </div>
+      )}
 
       {/* Empty State */}
       {deck.length === 0 ? (
@@ -859,15 +861,21 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
           onPointerMove={handleStagePointerMove}
           onPointerUp={finishStageSwipe}
           onPointerCancel={finishStageSwipe}
-          className="relative flex-1 min-h-0 flex flex-col items-center justify-center"
+          className={`relative flex-1 min-h-0 flex flex-col items-center ${
+            isCardEditing ? 'justify-start py-2' : 'justify-center'
+          }`}
         >
           {/* Center Row: Dead-Center Cylindrical 3D Card Wheel + Absolute Right Gutter Scrubber */}
           <div className="relative w-full flex items-center justify-center">
-            <div className="flex flex-col items-center flex-1 max-w-[660px] lg:max-w-[700px] mx-3.5 md:mx-auto pr-6 md:pr-0 min-w-0">
+            <div
+              className={`flex flex-col items-center flex-1 max-w-[660px] lg:max-w-[700px] mx-3.5 md:mx-auto min-w-0 ${
+                isCardEditing ? 'pr-0' : 'pr-6 md:pr-0'
+              }`}
+            >
               {/* 3D Perspective Cylindrical Wheel Stack */}
               <div
                 className={`w-full transition-[padding] duration-200 ease-out motion-reduce:transition-none ${
-                  isCardEditing ? 'pt-2 pb-6 sm:pt-3' : 'pt-10 pb-7 md:py-[152px]'
+                  isCardEditing ? 'pt-2 pb-6 sm:pt-3' : 'pt-6 pb-7 md:py-[152px]'
                 }`}
               >
                 <div className="rolodex-stage relative w-full z-10">
@@ -984,7 +992,11 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                             <div
                               ref={activeCardWrapperRef}
                               style={{ boxShadow: pose.boxShadow }}
-                              className="rounded-2xl max-h-[415px] overflow-y-auto md:max-h-none md:overflow-visible transition-shadow duration-300"
+                              className={`rounded-2xl md:max-h-none md:overflow-visible transition-shadow duration-300 ${
+                                isCardEditing
+                                  ? 'flex-1 min-h-0 flex flex-col'
+                                  : 'max-h-[415px] overflow-y-auto'
+                              }`}
                             >
                               <NoteCardEditor
                                 note={note}
@@ -1008,7 +1020,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
                                   triggerSearchPulse();
                                 }}
                                 onBodyModeChange={(mode) =>
-                                  setIsCardEditing(mode === 'edit')
+                                  setIsCardEditing(mode === 'edit' || mode === 'sketch')
                                 }
                               />
                             </div>
@@ -1075,41 +1087,43 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
 
           {/* Mobile & Tablet Vertical Navigation Controls (↑ Prev / + Capture / Next ↓) */}
           {!isCardEditing && (
-            <div className="lg:hidden mt-2 mb-1.5 md:mt-5 md:mb-1.5 px-3.5 md:px-0 shrink-0 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3 z-30">
-            <button
-              type="button"
-              onClick={() => stepDeck(-1)}
-              disabled={deck.length <= 1}
-              aria-label="Previous card"
-              className="inline-flex items-center justify-center px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] active:text-[var(--text-primary)] bg-transparent border-0 md:px-5 md:min-h-[44px] md:text-sm md:text-[var(--text-primary)] md:bg-[var(--surface)] md:border md:border-[var(--border)] md:rounded-full md:hover:bg-[var(--surface-muted)] md:shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap"
-            >
-              <span>↑&nbsp;Prev</span>
-            </button>
+            <div className="lg:hidden flex-1 md:flex-none flex items-center justify-center w-full z-30">
+              <div className="md:mt-5 md:mb-1.5 mx-3.5 md:mx-auto pr-6 md:pr-0 shrink-0 w-full max-w-[720px] flex items-center justify-between gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => stepDeck(-1)}
+                  disabled={deck.length <= 1}
+                  aria-label="Previous card"
+                  className="inline-flex items-center justify-center px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] active:text-[var(--text-primary)] bg-transparent border-0 md:px-5 md:min-h-[44px] md:text-sm md:text-[var(--text-primary)] md:bg-[var(--surface)] md:border md:border-[var(--border)] md:rounded-full md:hover:bg-[var(--surface-muted)] md:shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                >
+                  <span>↑&nbsp;Prev</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() =>
-                onOpenCapture(rolodexFilter === 'all' ? 'fleeting' : rolodexFilter)
-              }
-              aria-label="Capture new note"
-              title="Quick Capture new fleeting or literature note (Cmd/Ctrl + K)"
-              className="inline-flex items-center justify-center px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] bg-transparent border-0 md:px-5 md:min-h-[44px] md:text-sm md:font-medium md:tracking-wide md:rounded-full md:bg-[var(--cta-bg)] md:hover:bg-[var(--cta-bg-hover)] md:text-[var(--cta-text)] md:shadow-sm active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-            >
-              <span className="md:hidden">+ Capture</span>
-              <span className="hidden md:inline">+ CAPTURE</span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenCapture(rolodexFilter === 'all' ? 'fleeting' : rolodexFilter)
+                  }
+                  aria-label="Capture new note"
+                  title="Quick Capture new fleeting or literature note (Cmd/Ctrl + K)"
+                  className="inline-flex items-center justify-center px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] bg-transparent border-0 md:px-5 md:min-h-[44px] md:text-sm md:font-medium md:tracking-wide md:rounded-full md:bg-[var(--cta-bg)] md:hover:bg-[var(--cta-bg-hover)] md:text-[var(--cta-text)] md:shadow-sm active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+                >
+                  <span className="md:hidden">+ Capture</span>
+                  <span className="hidden md:inline">+ CAPTURE</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => stepDeck(1)}
-              disabled={deck.length <= 1}
-              aria-label="Next card"
-              className="inline-flex items-center justify-center px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] active:text-[var(--text-primary)] bg-transparent border-0 md:px-5 md:min-h-[44px] md:text-sm md:text-[var(--text-primary)] md:bg-[var(--surface)] md:border md:border-[var(--border)] md:rounded-full md:hover:bg-[var(--surface-muted)] md:shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap"
-            >
-              <span className="md:hidden">Next&nbsp;↓</span>
-              <span className="hidden md:inline">↓&nbsp;Next</span>
-            </button>
-          </div>
+                <button
+                  type="button"
+                  onClick={() => stepDeck(1)}
+                  disabled={deck.length <= 1}
+                  aria-label="Next card"
+                  className="inline-flex items-center justify-center px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] active:text-[var(--text-primary)] bg-transparent border-0 md:px-5 md:min-h-[44px] md:text-sm md:text-[var(--text-primary)] md:bg-[var(--surface)] md:border md:border-[var(--border)] md:rounded-full md:hover:bg-[var(--surface-muted)] md:shadow-2xs active:scale-95 transition-all cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                >
+                  <span className="md:hidden">Next&nbsp;↓</span>
+                  <span className="hidden md:inline">↓&nbsp;Next</span>
+                </button>
+              </div>
+            </div>
           )}
         </div>
       )}

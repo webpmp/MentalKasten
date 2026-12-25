@@ -348,7 +348,7 @@ export const RolodexScrubber: React.FC<RolodexScrubberProps> = ({
                   ? { type: 'spring', stiffness: 700, damping: 42 }
                   : { type: 'spring', stiffness: 360, damping: 30 }
               }
-              className={`pointer-events-none absolute right-full mr-2 md:right-[calc(100%+10px)] md:mr-0 whitespace-nowrap -translate-y-1/2 z-50 transition-opacity duration-200 ${
+              className={`pointer-events-none absolute right-full mr-6 md:right-[calc(100%+10px)] md:mr-0 whitespace-nowrap -translate-y-[120%] md:-translate-y-1/2 z-50 transition-opacity duration-200 ${
                 tooltipVisible ? 'opacity-100' : 'opacity-0'
               }`}
             >
