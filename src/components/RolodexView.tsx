@@ -999,7 +999,7 @@ export const RolodexView: React.FC<RolodexViewProps> = ({
 
               {/* Centered Capture Action (Desktop, hidden during Edit mode) */}
               {!isCardEditing && (
-                <div className="hidden lg:flex items-center justify-center mt-6 lg:mt-10 z-30">
+                <div className="hidden lg:flex items-center justify-center mt-5 xl:mt-10 z-30">
                   <button
                     type="button"
                     onClick={() =>

@@ -832,21 +832,7 @@ export default function App() {
           MentalKasten © 2026 Chris Adkins
         </footer>
 
-        {/* Sleek Floating Pill Capture Button (Slip Box only, hidden while editing) */}
-        {!settingsViewOpen && state.activeView === 'slipbox' && !isSlipBoxEditing && (
-          <button
-            type="button"
-            onClick={() => openCaptureModal('fleeting')}
-            className="fixed bottom-[82px] md:bottom-6 right-4 md:right-6 z-40 inline-flex items-center gap-2 rounded-full theme-cta shadow-lg px-5 min-h-[48px] text-sm font-medium transition-all active:scale-95 cursor-pointer whitespace-nowrap"
-            title="Quick Capture new fleeting or literature note (Cmd/Ctrl + K)"
-          >
-            <IconPlus className="w-4 h-4" stroke={1.75} aria-hidden="true" />
-            <span>Capture</span>
-            <kbd className="hidden sm:inline font-mono text-xs font-medium bg-white/15 text-white rounded px-1.5 py-0.5">
-              ⌘K
-            </kbd>
-          </button>
-        )}
+        {/* Floating Capture button removed on Slip Box (has dedicated + New button) */}
 
         {/* Fixed Mobile Bottom Tab Bar (< 768px) with safe-area padding */}
         <nav

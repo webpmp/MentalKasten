@@ -182,7 +182,7 @@ const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
       ref={setNodeRef}
       style={rowStyle}
       data-dragging={isDragging ? 'true' : undefined}
-      className={`slip-catalog-row relative ${idx > 0 ? '-mt-4' : ''} ${
+      className={`slip-catalog-row relative ${idx > 0 ? '-mt-5' : ''} ${
         isDragging ? 'opacity-95' : ''
       }`}
     >
@@ -245,7 +245,7 @@ const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
           type="button"
           onClick={() => onOpenCard(card.id)}
           aria-label={`Open ${typeMeta.shortLabel} note ${card.id}: ${card.title || 'Untitled note'}`}
-          className={`flex-1 min-w-0 text-left pt-3.5 pr-4 sm:pr-5 pl-1 cursor-pointer min-h-[64px] transition-opacity duration-150 ${
+          className={`flex-1 min-w-0 text-left pt-2.5 pb-2.5 pr-4 sm:pr-5 pl-1 cursor-pointer min-h-[56px] transition-opacity duration-150 ${
             isDimmed ? 'opacity-45' : ''
           } ${
             isLast ? 'pb-4' : 'pb-7'

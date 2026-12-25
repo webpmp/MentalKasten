@@ -121,7 +121,7 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({
                 ? `Open "${linkedNote.title || linkedNote.id}"`
                 : `Note "${displayLabel}" not found`
             }
-            className={`inline font-sans text-[14px] font-medium px-1.5 py-0.5 mx-0.5 rounded-md box-decoration-clone transition-colors ${
+            className={`inline font-sans text-[14px] font-medium px-1.5 py-0.5 rounded-md box-decoration-clone transition-colors ${
               linkedNote
                 ? 'bg-[var(--surface-muted)] text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-2 hover:bg-[var(--border)]/70 cursor-pointer'
                 : 'bg-[var(--surface-muted)]/60 text-[var(--text-muted)] cursor-default'

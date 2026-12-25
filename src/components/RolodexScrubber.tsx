@@ -342,7 +342,7 @@ export const RolodexScrubber: React.FC<RolodexScrubberProps> = ({
           {landmarks.length > 0 && (
             <div
               aria-hidden="true"
-              className="hidden lg:block absolute inset-y-4 left-[calc(100%+6px)] pointer-events-none"
+              className="hidden md:block absolute inset-y-4 left-[calc(100%+6px)] pointer-events-none"
             >
               {landmarks.map((lm) => (
                 <span
