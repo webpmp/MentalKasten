@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  IconCards,
   IconDatabase,
-  IconFileText,
+  IconEdit,
   IconHelp,
-  IconLayoutKanban,
-  IconPlus,
   IconPrinter,
   IconSearch,
   IconSettings,
@@ -638,7 +637,7 @@ export default function App() {
           className="sticky top-0 z-30 backdrop-blur-md border-b border-[var(--border)]"
           style={{ backgroundColor: 'var(--header-bg)' }}
         >
-          <div className="max-w-[1400px] mx-auto px-3.5 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
+          <div className="max-w-[1400px] mx-auto px-3 md:px-6 h-14 md:h-16 flex items-center justify-between gap-2 md:gap-8">
             {/* Zone 1: Editorial Serif Wordmark */}
             <button
               type="button"
@@ -649,7 +648,7 @@ export default function App() {
                   handleSetView('rolodex');
                 }
               }}
-              className="font-serif text-[20px] font-medium tracking-tight text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] flex items-center"
+              className="font-serif text-[18px] md:text-[20px] font-medium tracking-tight text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer min-h-[44px] flex items-center"
             >
               MentalKasten
             </button>
@@ -680,13 +679,13 @@ export default function App() {
             </nav>
 
             {/* Zone 3: Desktop Archive & Data | Mobile Search + Settings */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-0.5 sm:gap-1 md:gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={handleMobileSearchClick}
                 aria-label="Toggle search"
                 aria-pressed={showMobileSearch}
-                className={`md:hidden w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
+                className={`md:hidden w-10 h-10 inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer ${
                   showMobileSearch
                     ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
@@ -700,7 +699,7 @@ export default function App() {
                 onClick={handleOpenPrintFromArchive}
                 aria-label="Print Index Cards"
                 title="Print Index Cards"
-                className="w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
+                className="w-10 h-10 md:w-11 md:h-11 md:min-h-[44px] md:min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
               >
                 <IconPrinter className="w-5 h-5" stroke={1.75} aria-hidden="true" />
               </button>
@@ -710,7 +709,7 @@ export default function App() {
                 onClick={() => setHelpOpen(true)}
                 aria-label="MentalKasten Guide"
                 title="MentalKasten Guide"
-                className="w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer shrink-0"
+                className="w-10 h-10 md:w-11 md:h-11 md:min-h-[44px] md:min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer shrink-0"
               >
                 <IconHelp className="w-5 h-5" stroke={1.75} aria-hidden="true" />
               </button>
@@ -721,7 +720,7 @@ export default function App() {
                 aria-label="Settings"
                 aria-pressed={settingsViewOpen}
                 title="Settings (Card ID & Tag Manager)"
-                className={`w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer shrink-0 ${
+                className={`w-10 h-10 md:w-11 md:h-11 md:min-h-[44px] md:min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer shrink-0 ${
                   settingsViewOpen
                     ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
@@ -735,7 +734,7 @@ export default function App() {
                 onClick={() => setSettingsOpen(true)}
                 aria-label="Archive & Data"
                 title="Archive & Data"
-                className="w-11 h-11 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
+                className="w-10 h-10 md:w-11 md:h-11 md:min-h-[44px] md:min-w-[44px] inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]"
               >
                 <IconDatabase className="w-5 h-5" stroke={1.75} aria-hidden="true" />
               </button>
@@ -835,10 +834,10 @@ export default function App() {
 
         {/* Minimal Copyright Footer */}
         <footer
-          className={`no-print border-t border-[var(--border)]/50 text-xs text-[var(--text-muted)] text-center px-4 shrink-0 ${
+          className={`hidden md:block no-print border-t border-[var(--border)]/50 text-xs text-[var(--text-muted)] text-center px-4 shrink-0 ${
             !settingsViewOpen
-              ? 'py-1.5 pb-20 md:pb-1.5'
-              : 'py-4 pb-20 md:pb-4'
+              ? 'py-1.5 pb-1.5'
+              : 'py-4 pb-4'
           }`}
         >
           MentalKasten © 2026 Chris Adkins
@@ -849,14 +848,14 @@ export default function App() {
         {/* Fixed Mobile Bottom Tab Bar (< 768px) with safe-area padding */}
         <nav
           aria-label="Mobile view switcher"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-md border-t border-[var(--border)] pb-[env(safe-area-inset-bottom)]"
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 backdrop-blur-md border-t border-[var(--border)] pb-[env(safe-area-inset-bottom)]"
           style={{ backgroundColor: 'var(--header-bg)' }}
         >
-          <div className="grid grid-cols-3 h-16">
+          <div className="grid grid-cols-3 min-h-[52px]">
             {[
-              { id: 'rolodex' as const, label: 'Rolodex', Icon: IconStack2 },
-              { id: 'slipbox' as const, label: 'Slip Box', Icon: IconLayoutKanban },
-              { id: 'workbench' as const, label: 'Workbench', Icon: IconFileText },
+              { id: 'rolodex' as const, label: 'Rolodex', Icon: IconCards },
+              { id: 'slipbox' as const, label: 'Slip Box', Icon: IconStack2 },
+              { id: 'workbench' as const, label: 'Workbench', Icon: IconEdit },
             ].map(({ id, label, Icon }) => {
               const active = !settingsViewOpen && state.activeView === id;
               return (

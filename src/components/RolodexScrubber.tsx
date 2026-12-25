@@ -282,7 +282,7 @@ export const RolodexScrubber: React.FC<RolodexScrubberProps> = ({
         }}
         onKeyDown={handleKeyDown}
         style={{ touchAction: 'none' }}
-        className="relative w-11 min-w-[44px] h-[260px] sm:h-[320px] md:h-[380px] flex items-center justify-center cursor-ns-resize focus:outline-none group"
+        className="touch-none relative w-11 min-w-[44px] h-[260px] sm:h-[320px] md:h-[380px] flex items-center justify-center cursor-ns-resize focus:outline-none group"
       >
         {/* Subtle vertical track capsule */}
         <div
@@ -348,7 +348,7 @@ export const RolodexScrubber: React.FC<RolodexScrubberProps> = ({
                   ? { type: 'spring', stiffness: 700, damping: 42 }
                   : { type: 'spring', stiffness: 360, damping: 30 }
               }
-              className={`pointer-events-none absolute right-[calc(100%+10px)] -translate-y-1/2 z-50 transition-opacity duration-200 ${
+              className={`pointer-events-none absolute right-full mr-2 md:right-[calc(100%+10px)] md:mr-0 whitespace-nowrap -translate-y-1/2 z-50 transition-opacity duration-200 ${
                 tooltipVisible ? 'opacity-100' : 'opacity-0'
               }`}
             >

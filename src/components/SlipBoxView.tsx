@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -33,6 +33,14 @@ import { NoteTypeIcon } from './NoteTypeIcon';
 import { TouchSelect } from './TouchSelect';
 
 type SlipBoxSort = 'custom' | 'folgezettel' | 'updated' | 'title';
+
+const DIM_FILTER_THRESHOLD = 20;
+
+function formatCompactCount(count: number): string {
+  if (count < 1000) return String(count);
+  const compact = (count / 1000).toFixed(count % 1000 >= 100 ? 1 : 0);
+  return `${compact.replace(/\.0$/, '')}k`;
+}
 
 const SLIPBOX_SORT_STORAGE_KEY = 'mentalkasten_slipbox_sort_v1';
 
@@ -134,6 +142,7 @@ interface SortableSlipRowProps {
   isLast: boolean;
   isSelected: boolean;
   isHighlighted?: boolean;
+  isFirstMatch?: boolean;
   isDimmed?: boolean;
   matchRank?: number;
   totalConnections: number;
@@ -147,6 +156,7 @@ const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
   isLast,
   isSelected,
   isHighlighted = false,
+  isFirstMatch = false,
   isDimmed = false,
   matchRank = 0,
   totalConnections,
@@ -182,6 +192,7 @@ const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
       ref={setNodeRef}
       style={rowStyle}
       data-dragging={isDragging ? 'true' : undefined}
+      data-first-match={isFirstMatch ? 'true' : undefined}
       className={`slip-catalog-row relative ${idx > 0 ? '-mt-5' : ''} ${
         isDragging ? 'opacity-95' : ''
       }`}
@@ -245,14 +256,14 @@ const SortableSlipRow: React.FC<SortableSlipRowProps> = ({
           type="button"
           onClick={() => onOpenCard(card.id)}
           aria-label={`Open ${typeMeta.shortLabel} note ${card.id}: ${card.title || 'Untitled note'}`}
-          className={`flex-1 min-w-0 text-left pt-2.5 pb-2.5 pr-4 sm:pr-5 pl-1 cursor-pointer min-h-[56px] transition-opacity duration-150 ${
+          className={`flex-1 min-w-0 text-left py-2 md:py-2.5 pr-4 sm:pr-5 pl-1 cursor-pointer min-h-[52px] md:min-h-[56px] transition-opacity duration-150 ${
             isDimmed ? 'opacity-45' : ''
           } ${
-            isLast ? 'pb-4' : 'pb-7'
+            isLast ? 'pb-3 md:pb-4' : 'pb-5 md:pb-7'
           }`}
         >
           {/* Line 1 (Primary): Readable 2-Line Title Hero */}
-          <h3 className="text-[15.5px] sm:text-base font-medium text-[var(--text-primary)] leading-snug line-clamp-2">
+          <h3 className="text-sm md:text-[15.5px] sm:text-base font-medium text-[var(--text-primary)] leading-snug line-clamp-2">
             {card.title || 'Untitled note'}
           </h3>
 
@@ -390,6 +401,26 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
   }, [drawerCards, filter, searchQuery]);
 
   const matchCount = matchedIdSet.size;
+  const shouldHideNonMatches =
+    filter !== 'archived' && counts.all >= DIM_FILTER_THRESHOLD && hasActiveFilter;
+  const visibleDrawerCards = useMemo(
+    () =>
+      shouldHideNonMatches
+        ? drawerCards.filter((n) => matchedIdSet.has(n.id))
+        : drawerCards,
+    [shouldHideNonMatches, drawerCards, matchedIdSet]
+  );
+  const stackRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!hasActiveFilter || matchCount === 0) return;
+    const stack = stackRef.current;
+    const target = stack?.querySelector<HTMLElement>('[data-first-match="true"]');
+    if (stack && target) {
+      const top = Math.max(0, target.offsetTop - 16);
+      stack.scrollTo({ top, behavior: 'smooth' });
+    }
+  }, [searchQuery, filter, hasActiveFilter, matchCount]);
 
   const activeNote = useMemo(() => {
     if (!selectedNoteId) return null;
@@ -442,7 +473,7 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
     const { active, over } = event;
     if (!over || active.id === over.id) return;
 
-    const visibleIds = drawerCards.map((c) => c.id);
+    const visibleIds = visibleDrawerCards.map((c) => c.id);
     const oldVisibleIdx = visibleIds.indexOf(String(active.id));
     const newVisibleIdx = visibleIds.indexOf(String(over.id));
     if (oldVisibleIdx === -1 || newVisibleIdx === -1) return;
@@ -578,13 +609,13 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
 
   return (
     <section
-      className="flex-1 w-full max-w-3xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-28 md:pb-16"
+      className="flex-1 min-h-0 flex flex-col w-full max-w-3xl mx-auto px-3 sm:px-6 pt-3 md:pt-6 pb-[calc(64px+env(safe-area-inset-bottom))] md:pb-8 overflow-x-clip"
       aria-label="Slip Box Drawer View"
     >
-      <div className="flex flex-col gap-3.5">
+      <div className="flex-1 min-h-0 flex flex-col gap-3 md:gap-3.5">
         {/* Filter Tabs */}
         <div
-          className="flex items-center gap-1 p-1 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] overflow-x-auto no-scrollbar"
+          className="flex items-center gap-1 p-1 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] overflow-x-auto no-scrollbar whitespace-nowrap shrink-0"
           role="tablist"
           aria-label="Slip box drawer filters"
         >
@@ -597,22 +628,22 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onFilterChange(tab.id)}
-                className={`px-3.5 sm:px-4 min-h-[44px] text-sm font-medium rounded-full transition-all cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+                className={`px-2.5 md:px-4 min-h-[38px] md:min-h-[44px] text-xs md:text-sm font-medium rounded-full transition-all cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1 md:gap-1.5 ${
                   active
                     ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {tab.id !== 'all' && tab.id !== 'archived' && (
-                  <NoteTypeIcon type={tab.id} className="w-4 h-4" />
+                  <NoteTypeIcon type={tab.id} className="w-3.5 h-3.5 md:w-4 md:h-4" />
                 )}
                 <span>{tab.label}</span>
                 <span
-                  className={`font-mono text-xs tabular-nums ${
+                  className={`font-mono text-[11px] md:text-xs tabular-nums ${
                     active ? 'text-[var(--text-secondary)]' : 'text-[var(--text-muted)]'
                   }`}
                 >
-                  {tab.count}
+                  {formatCompactCount(tab.count)}
                 </span>
               </button>
             );
@@ -623,22 +654,22 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
             aria-selected={filter === 'archived'}
             onClick={() => onFilterChange('archived')}
             title="Archived notes"
-            className={`ml-auto px-3.5 min-h-[44px] min-w-[44px] text-sm font-medium rounded-full transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 ${
+            className={`ml-auto px-2.5 md:px-3.5 min-h-[38px] md:min-h-[44px] min-w-[38px] md:min-w-[44px] text-xs md:text-sm font-medium rounded-full transition-all cursor-pointer inline-flex items-center justify-center gap-1 md:gap-1.5 whitespace-nowrap shrink-0 ${
               filter === 'archived'
                 ? 'bg-[var(--surface)] text-[var(--text-primary)] shadow-xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <IconArchive className="w-4 h-4" stroke={1.75} aria-hidden="true" />
-            <span className="font-mono text-xs tabular-nums">{counts.archived}</span>
+            <IconArchive className="w-3.5 h-3.5 md:w-4 md:h-4" stroke={1.75} aria-hidden="true" />
+            <span className="font-mono text-[11px] md:text-xs tabular-nums">{formatCompactCount(counts.archived)}</span>
           </button>
         </div>
 
         {/* Full-Width Centered Archival Drawer Container */}
-        <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-[var(--surface-muted)]/80 border border-[var(--border)] p-3.5 sm:p-5 pb-0 sm:pb-0 shadow-[inset_0_2px_10px_rgba(0,0,0,0.03)] overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-[var(--surface-muted)]/80 border border-[var(--border)] p-3 md:p-5 pb-0 md:pb-0 shadow-[inset_0_2px_10px_rgba(0,0,0,0.03)] overflow-hidden">
           {/* Search, Sort & Add Slip Row */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 mb-4">
-            <div className="relative flex items-center flex-1 min-w-[180px]">
+          <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-2.5 mb-3 md:mb-4 shrink-0">
+            <div className="relative flex items-center w-full md:flex-1 md:min-w-[180px]">
               <IconSearch
                 className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                 stroke={1.75}
@@ -647,9 +678,12 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
               <input
                 type="text"
                 value={searchQuery}
+                enterKeyHint="search"
                 onChange={(e) => onSearchChange(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape' && searchQuery) {
+                  if (e.key === 'Enter') {
+                    e.currentTarget.blur();
+                  } else if (e.key === 'Escape' && searchQuery) {
                     e.preventDefault();
                     onSearchChange('');
                   }
@@ -657,7 +691,7 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                 placeholder="Filter drawer..."
                 className={`w-full pl-10 ${
                   searchQuery.trim().length > 0 ? 'pr-28' : 'pr-10'
-                } min-h-[44px] text-sm bg-[var(--surface)] border border-[var(--border)] rounded-xl text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]`}
+                } min-h-[40px] md:min-h-[44px] text-base md:text-sm bg-[var(--surface)] border border-[var(--border)] rounded-xl text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]`}
               />
               {searchQuery.trim().length > 0 && (
                 <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -677,15 +711,15 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
               )}
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0 w-full sm:w-auto">
+            <div className="flex items-center gap-2 md:gap-2.5 shrink-0 w-full md:w-auto">
               <TouchSelect
                 options={SORT_OPTIONS}
                 value={sortBy}
                 onChange={setSortBy}
                 ariaLabel="Sort slip box notes"
                 align="right"
-                className="flex-1 sm:flex-initial"
-                triggerClassName="inline-flex items-center justify-between gap-2.5 w-full sm:w-auto min-h-[44px] pl-4 pr-3 rounded-xl text-sm font-medium bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface-muted)]/60 transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
+                className="flex-1 min-w-0 md:flex-initial"
+                triggerClassName="inline-flex items-center justify-between gap-2.5 w-full md:w-auto min-h-[40px] md:min-h-[44px] pl-3.5 md:pl-4 pr-3 rounded-xl text-base md:text-sm font-medium bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface-muted)]/60 transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
               />
 
               <button
@@ -697,7 +731,7 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                       : 'fleeting'
                   )
                 }
-                className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] text-sm font-medium theme-cta rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 md:px-4 min-h-[40px] md:min-h-[44px] text-xs md:text-sm font-medium theme-cta rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <IconPlus className="w-4 h-4" stroke={1.75} aria-hidden="true" />
                 <span>New</span>
@@ -706,8 +740,8 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
           </div>
 
           {/* Sortable Stacked Tactile Cards */}
-          <div className="min-h-[320px] pt-1 pb-2">
-            {drawerCards.length === 0 ? (
+          <div className="flex-1 min-h-0 flex flex-col pt-1 pb-2 overflow-hidden">
+            {visibleDrawerCards.length === 0 ? (
               <div className="py-16 px-4 text-center">
                 <p className="text-sm font-medium text-[var(--text-primary)]">
                   No slips in this tray
@@ -725,13 +759,16 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                 onDragEnd={handleDragEnd}
               >
                 <SortableContext
-                  items={drawerCards.map((c) => c.id)}
+                  items={visibleDrawerCards.map((c) => c.id)}
                   strategy={verticalListSortingStrategy}
                 >
-                  <div className="slip-catalog-stack flex-1 min-h-0 flex flex-col overflow-y-auto pt-3.5 pb-0 paper-scroll">
+                  <div
+                    ref={stackRef}
+                    className="slip-catalog-stack flex-1 min-h-0 flex flex-col overflow-y-auto pt-3.5 pb-0 paper-scroll"
+                  >
                     {(() => {
                       let nextMatchRank = 0;
-                      return drawerCards.map((card, idx) => {
+                      return visibleDrawerCards.map((card, idx) => {
                         const isSelected = editorSheetOpen && activeNote?.id === card.id;
                         const incomingCount = getBacklinks(card.id, notes).length;
                         const totalConnections = card.links.length + incomingCount;
@@ -743,9 +780,10 @@ export const SlipBoxView: React.FC<SlipBoxViewProps> = ({
                             key={card.id}
                             card={card}
                             idx={idx}
-                            isLast={idx === drawerCards.length - 1}
+                            isLast={idx === visibleDrawerCards.length - 1}
                             isSelected={isSelected}
                             isHighlighted={isMatch}
+                            isFirstMatch={isMatch && matchRank === 0}
                             isDimmed={hasActiveFilter && !matchedIdSet.has(card.id)}
                             matchRank={matchRank}
                             totalConnections={totalConnections}

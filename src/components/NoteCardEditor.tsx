@@ -823,16 +823,16 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               }
             }}
             aria-pressed={bodyMode === 'sketch'}
-            aria-label="Draw a sketch or diagram"
-            className={`inline-flex items-center gap-2 px-3.5 min-h-[44px] text-sm font-medium rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            aria-label="Sketch"
+            className={`inline-flex items-center justify-center gap-2 w-9 h-9 rounded-lg md:w-auto md:h-auto md:px-3.5 md:min-h-[44px] text-sm font-medium md:rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               bodyMode === 'sketch'
                 ? 'theme-cta'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
             }`}
-            title="Draw a sketch or diagram"
+            title="Sketch"
           >
             <IconBrush className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-            <span className="hidden sm:inline">Sketch</span>
+            <span className="hidden md:inline">Sketch</span>
           </button>
 
           <button
@@ -848,25 +848,28 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               }
             }}
             aria-pressed={bodyMode === 'edit'}
-            className={`inline-flex items-center gap-2 px-3.5 min-h-[44px] text-sm font-medium rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            aria-label={bodyMode === 'preview' ? 'Edit' : 'Preview'}
+            className={`inline-flex items-center justify-center gap-2 w-9 h-9 rounded-lg md:w-auto md:h-auto md:px-3.5 md:min-h-[44px] text-sm font-medium md:rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               bodyMode === 'edit'
                 ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
             }`}
-            title={bodyMode === 'preview' ? 'Switch to Edit mode' : 'Return to Preview'}
+            title={bodyMode === 'preview' ? 'Edit' : 'Preview'}
           >
             {bodyMode === 'preview' ? (
               <>
                 <IconPencil className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-                <span>Edit</span>
+                <span className="hidden md:inline">Edit</span>
               </>
             ) : (
               <>
                 <IconEye className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-                <span>Preview</span>
+                <span className="hidden md:inline">Preview</span>
               </>
             )}
           </button>
+
+          <span className="w-px h-4 bg-[var(--border)] mx-1 md:hidden" aria-hidden="true" />
 
           {/* Secondary Actions Popover Menu (•••) */}
           <div ref={moreMenuRef} className="relative">
@@ -880,7 +883,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
               aria-expanded={moreMenuOpen}
               aria-label="More note actions"
               title="More actions & note info"
-              className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-xl transition-colors cursor-pointer shrink-0 ${
+              className={`inline-flex items-center justify-center w-9 h-9 rounded-lg md:min-h-[44px] md:min-w-[44px] md:rounded-xl transition-colors cursor-pointer shrink-0 ${
                 moreMenuOpen
                   ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)]'
