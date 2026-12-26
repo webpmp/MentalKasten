@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/screenshots/rolodex.png" alt="MentalKasten Rolodex View" width="100%" />
+</p>
+
 # MentalKasten
 
 A tactile, local-first Zettelkasten personal knowledge management (PKM) app built for iPad, tablet, and mobile browsers. Designed around calm, full-screen workflows, physical index-card metaphors, and Apple Pencil friendliness.
@@ -7,9 +11,7 @@ A tactile, local-first Zettelkasten personal knowledge management (PKM) app buil
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?logo=tailwind-css&logoColor=white)
 ![Tabler Icons](https://img.shields.io/badge/Icons-Tabler-206BC4)
 
-<p align="center">
-  <img src="docs/screenshots/rolodex.png" alt="MentalKasten Rolodex View" width="100%" />
-</p>
+
 
 <p align="center">
   <img src="docs/screenshots/slip-box.png" alt="MentalKasten Slip Box View" width="32%" />
