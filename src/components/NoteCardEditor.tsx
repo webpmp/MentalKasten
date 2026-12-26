@@ -39,6 +39,10 @@ import {
   MarkdownFormatAction,
   MarkdownToolbar,
 } from './MarkdownToolbar';
+import {
+  EditorToolbarAction,
+  MarkdownEditorToolbar,
+} from './MarkdownEditorToolbar';
 import { NoteLinkInsertMode, NoteLinkPickerSheet } from './NoteLinkPickerSheet';
 import { NoteTypeIcon } from './NoteTypeIcon';
 import { SketchCanvas, SketchCanvasHandle } from './SketchCanvas';
@@ -627,6 +631,65 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
     }
   };
 
+  const handleEditorToolbarAction = (action: EditorToolbarAction) => {
+    const textarea = textareaRef.current;
+    const start = textarea?.selectionStart ?? note.content.length;
+    const end = textarea?.selectionEnd ?? start;
+
+    if (action === 'newline') {
+      const nextValue = `${note.content.slice(0, start)}\n${note.content.slice(end)}`;
+      const nextPos = start + 1;
+      onUpdateNote(note.id, { content: nextValue });
+      requestAnimationFrame(() => {
+        if (textareaRef.current) {
+          textareaRef.current.focus();
+          textareaRef.current.setSelectionRange(nextPos, nextPos);
+        }
+      });
+      return;
+    }
+
+    if (action === 'backspace') {
+      if (start === end && start === 0) return;
+      const cutStart = start === end ? start - 1 : start;
+      const nextValue = `${note.content.slice(0, cutStart)}${note.content.slice(end)}`;
+      onUpdateNote(note.id, { content: nextValue });
+      requestAnimationFrame(() => {
+        if (textareaRef.current) {
+          textareaRef.current.focus();
+          textareaRef.current.setSelectionRange(cutStart, cutStart);
+        }
+      });
+      return;
+    }
+
+    if (action === 'deleteWord') {
+      if (start === end && start === 0) return;
+      let cutStart = start;
+      if (start === end) {
+        const before = note.content.slice(0, start);
+        const trimmed = before.replace(/\s+$/, '');
+        const wordIdx = trimmed.search(/\S+$/);
+        cutStart =
+          wordIdx >= 0
+            ? trimmed.lastIndexOf(' ', trimmed.length - 1) + 1
+            : 0;
+        cutStart = Math.max(0, Math.min(cutStart, start - 1));
+      }
+      const nextValue = `${note.content.slice(0, cutStart)}${note.content.slice(end)}`;
+      onUpdateNote(note.id, { content: nextValue });
+      requestAnimationFrame(() => {
+        if (textareaRef.current) {
+          textareaRef.current.focus();
+          textareaRef.current.setSelectionRange(cutStart, cutStart);
+        }
+      });
+      return;
+    }
+
+    handleMarkdownFormat(action);
+  };
+
   const handleMarkdownFormat = (action: MarkdownFormatAction) => {
     const textarea = textareaRef.current;
     const start = textarea?.selectionStart ?? note.content.length;
@@ -1156,7 +1219,7 @@ export const NoteCardEditor: React.FC<NoteCardEditorProps> = ({
           {/* Formatting Toolbar (shown only in Edit mode, above keyboard) */}
           {bodyMode === 'edit' && (
             <div className="shrink-0 mb-2 pt-2 border-t border-[var(--border)]/50">
-              <MarkdownToolbar onFormat={handleMarkdownFormat} className="rounded-xl border border-[var(--border)]/60" />
+              <MarkdownEditorToolbar onAction={handleEditorToolbarAction} />
             </div>
           )}
 

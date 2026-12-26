@@ -141,8 +141,13 @@ export default function App() {
   }, []);
 
   const openCaptureModal = useCallback((defaultType: NoteType = 'fleeting') => {
-    setCaptureDefaultType(defaultType);
-    setCaptureOpen(true);
+    flushSync(() => {
+      setCaptureDefaultType(defaultType);
+      setCaptureOpen(true);
+    });
+    const el = document.getElementById('capture-title') as HTMLTextAreaElement | null;
+    el?.focus();
+    requestAnimationFrame(() => el?.focus());
   }, []);
 
   const handleSetView = useCallback((view: ViewMode) => {

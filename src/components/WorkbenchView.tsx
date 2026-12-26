@@ -41,6 +41,10 @@ import {
   MarkdownFormatAction,
   MarkdownToolbar,
 } from './MarkdownToolbar';
+import {
+  EditorToolbarAction,
+  MarkdownEditorToolbar,
+} from './MarkdownEditorToolbar';
 import { NoteTypeIcon } from './NoteTypeIcon';
 import { SketchCanvas } from './SketchCanvas';
 import { SketchGallery } from './SketchGallery';
@@ -518,6 +522,65 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
     }
   };
 
+  const handleDraftToolbarAction = (action: EditorToolbarAction) => {
+    const textarea = draftTextareaRef.current;
+    const start = textarea?.selectionStart ?? draft.content.length;
+    const end = textarea?.selectionEnd ?? start;
+
+    if (action === 'newline') {
+      const nextValue = `${draft.content.slice(0, start)}\n${draft.content.slice(end)}`;
+      const nextPos = start + 1;
+      onUpdateDraft({ content: nextValue });
+      requestAnimationFrame(() => {
+        if (draftTextareaRef.current) {
+          draftTextareaRef.current.focus();
+          draftTextareaRef.current.setSelectionRange(nextPos, nextPos);
+        }
+      });
+      return;
+    }
+
+    if (action === 'backspace') {
+      if (start === end && start === 0) return;
+      const cutStart = start === end ? start - 1 : start;
+      const nextValue = `${draft.content.slice(0, cutStart)}${draft.content.slice(end)}`;
+      onUpdateDraft({ content: nextValue });
+      requestAnimationFrame(() => {
+        if (draftTextareaRef.current) {
+          draftTextareaRef.current.focus();
+          draftTextareaRef.current.setSelectionRange(cutStart, cutStart);
+        }
+      });
+      return;
+    }
+
+    if (action === 'deleteWord') {
+      if (start === end && start === 0) return;
+      let cutStart = start;
+      if (start === end) {
+        const before = draft.content.slice(0, start);
+        const trimmed = before.replace(/\s+$/, '');
+        const wordIdx = trimmed.search(/\S+$/);
+        cutStart =
+          wordIdx >= 0
+            ? trimmed.lastIndexOf(' ', trimmed.length - 1) + 1
+            : 0;
+        cutStart = Math.max(0, Math.min(cutStart, start - 1));
+      }
+      const nextValue = `${draft.content.slice(0, cutStart)}${draft.content.slice(end)}`;
+      onUpdateDraft({ content: nextValue });
+      requestAnimationFrame(() => {
+        if (draftTextareaRef.current) {
+          draftTextareaRef.current.focus();
+          draftTextareaRef.current.setSelectionRange(cutStart, cutStart);
+        }
+      });
+      return;
+    }
+
+    handleDraftMarkdownFormat(action);
+  };
+
   const handleDraftMarkdownFormat = (action: MarkdownFormatAction) => {
     const textarea = draftTextareaRef.current;
     const start = textarea?.selectionStart ?? draft.content.length;
@@ -848,7 +911,9 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
 
         {/* Touch-Friendly Markdown Formatting Toolbar (visible while drafting or using link picker) */}
         {!isPreview && !isSketching && (isDraftFocused || wikiPicker !== null) && (
-          <MarkdownToolbar onFormat={handleDraftMarkdownFormat} />
+          <div className="px-5 sm:px-10 py-2">
+            <MarkdownEditorToolbar onAction={handleDraftToolbarAction} />
+          </div>
         )}
 
         {/* Attached Transparent Sketches beneath Formatting Toolbar */}

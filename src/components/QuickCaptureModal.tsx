@@ -5,8 +5,6 @@ import {
   IconBrush,
   IconCircleCheck,
   IconLink,
-  IconLinkPlus,
-  IconSettings,
   IconStack2,
   IconX,
 } from '@tabler/icons-react';
@@ -24,6 +22,10 @@ import {
   NoteSketch,
   NoteType,
 } from '../types/note';
+import {
+  EditorToolbarAction,
+  MarkdownEditorToolbar,
+} from './MarkdownEditorToolbar';
 import { NoteLinkInsertMode, NoteLinkPickerSheet } from './NoteLinkPickerSheet';
 import { NoteTypeIcon } from './NoteTypeIcon';
 import { SketchCanvas, SketchCanvasHandle } from './SketchCanvas';
@@ -89,16 +91,58 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
   const [source, setSource] = useState('');
   const [sketches, setSketches] = useState<NoteSketch[]>([]);
   const [tagsRaw, setTagsRaw] = useState('');
-  const [initialTargetId, setInitialTargetId] = useState('');
-  const [initialRelationship, setInitialRelationship] =
-    useState<LinkRelationship>('related');
+  const [linkRows, setLinkRows] = useState<
+    Array<{ relationship: LinkRelationship; targetId: string }>
+  >([{ relationship: 'related', targetId: '' }]);
   const [attachedLinks, setAttachedLinks] = useState<NoteLink[]>([]);
   const [linkPickerOpen, setLinkPickerOpen] = useState(false);
   const [isSketching, setIsSketching] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [tagMenuOpen, setTagMenuOpen] = useState(false);
+  const [activeTagIndex, setActiveTagIndex] = useState(0);
+  const [wikiTrigger, setWikiTrigger] = useState<{
+    start: number;
+    end: number;
+    query: string;
+  } | null>(null);
+  const [wikiActiveIndex, setWikiActiveIndex] = useState(0);
 
-  const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const isCoarsePointer = useMemo(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(pointer: coarse)').matches;
+  }, []);
+
+  const [viewportStyle, setViewportStyle] = useState<{
+    height?: string;
+    transform?: string;
+  }>({});
+
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined' || !window.visualViewport) {
+      setViewportStyle({});
+      return;
+    }
+
+    const vv = window.visualViewport;
+    const syncViewport = () => {
+      setViewportStyle({
+        height: `${Math.round(vv.height)}px`,
+        transform: `translateY(${Math.round(vv.offsetTop)}px)`,
+      });
+    };
+
+    syncViewport();
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+    return () => {
+      vv.removeEventListener('resize', syncViewport);
+      vv.removeEventListener('scroll', syncViewport);
+    };
+  }, [isOpen]);
+
+  const titleInputRef = useRef<HTMLTextAreaElement | null>(null);
   const bodyTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const tagsInputRef = useRef<HTMLInputElement | null>(null);
   const lastSelectionRef = useRef<{ start: number; end: number } | null>(null);
   const sketchCanvasRef = useRef<SketchCanvasHandle | null>(null);
 
@@ -110,14 +154,22 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
     setSource('');
     setSketches([]);
     setTagsRaw('');
-    setInitialTargetId('');
-    setInitialRelationship('related');
+    setLinkRows([{ relationship: 'related', targetId: '' }]);
     setAttachedLinks([]);
     setLinkPickerOpen(false);
     setIsSketching(false);
     setErrorMsg(null);
+    setTagMenuOpen(false);
+    setActiveTagIndex(0);
+    setWikiTrigger(null);
+    setWikiActiveIndex(0);
     lastSelectionRef.current = null;
-    requestAnimationFrame(() => titleInputRef.current?.focus());
+    requestAnimationFrame(() => {
+      if (titleInputRef.current) {
+        titleInputRef.current.style.height = 'auto';
+        titleInputRef.current.focus();
+      }
+    });
   }, [isOpen, defaultType]);
 
   const handleTypeSelect = (nextType: NoteType) => {
@@ -169,6 +221,61 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
     };
   }, [isOpen, onClose]);
 
+  const existingTagCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const note of existingNotes) {
+      for (const raw of note.tags ?? []) {
+        const tag = raw.trim().toLowerCase().replace(/^#/, '');
+        if (!tag) continue;
+        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .map(([tag, count]) => ({ tag, count }))
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+  }, [existingNotes]);
+
+  const { activeTagQuery, matchingTagSuggestions } = useMemo(() => {
+    const parts = tagsRaw.split(',');
+    const lastPart = parts[parts.length - 1] ?? '';
+    const query = lastPart.trim().toLowerCase().replace(/^#/, '');
+    const alreadyAdded = new Set(
+      parts
+        .slice(0, -1)
+        .map((t) => t.trim().toLowerCase().replace(/^#/, '').replace(/\s+/g, '-'))
+        .filter(Boolean)
+    );
+    const matches = existingTagCounts.filter(
+      ({ tag }) =>
+        !alreadyAdded.has(tag) && (query === '' || tag.includes(query))
+    );
+    return { activeTagQuery: query, matchingTagSuggestions: matches };
+  }, [tagsRaw, existingTagCounts]);
+
+  const showTagSuggestions =
+    tagMenuOpen &&
+    activeTagQuery.length > 0 &&
+    matchingTagSuggestions.length > 0;
+
+  const selectTagSuggestion = (tag: string) => {
+    const parts = tagsRaw.split(',');
+    const prior = parts
+      .slice(0, -1)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const nextValue = prior.length > 0 ? `${prior.join(', ')}, ${tag}, ` : `${tag}, `;
+    setTagsRaw(nextValue);
+    setTagMenuOpen(false);
+    setActiveTagIndex(0);
+    requestAnimationFrame(() => {
+      const el = tagsInputRef.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(nextValue.length, nextValue.length);
+      }
+    });
+  };
+
   const notesMap = useMemo(
     () => new Map(existingNotes.map((n) => [n.id, n])),
     [existingNotes]
@@ -176,9 +283,23 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
 
   const linkedIdSet = useMemo(() => {
     const set = new Set<string>(attachedLinks.map((l) => l.targetId));
-    if (initialTargetId) set.add(initialTargetId);
+    for (const row of linkRows) {
+      if (row.targetId) set.add(row.targetId);
+    }
     return set;
-  }, [attachedLinks, initialTargetId]);
+  }, [attachedLinks, linkRows]);
+
+  const wikiSuggestions = useMemo(() => {
+    if (!wikiTrigger) return [];
+    const q = wikiTrigger.query.trim().toLowerCase();
+    return sortedTargets.filter((n) => {
+      if (!q) return true;
+      return (
+        n.id.toLowerCase().includes(q) ||
+        (n.title || '').toLowerCase().includes(q)
+      );
+    });
+  }, [wikiTrigger, sortedTargets]);
 
   if (!isOpen) return null;
 
@@ -191,6 +312,163 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
       start: el.selectionStart,
       end: el.selectionEnd,
     };
+  };
+
+  const detectWikiTrigger = (value: string, caret: number) => {
+    const before = value.slice(0, caret);
+    const match = before.match(/\[\s?\[([^\[\]\n]*)$/);
+    if (!match) {
+      setWikiTrigger(null);
+      return;
+    }
+    const start = caret - match[0].length;
+    setWikiTrigger({
+      start,
+      end: caret,
+      query: match[1] ?? '',
+    });
+    setWikiActiveIndex(0);
+  };
+
+  const focusBodyWithCaret = (nextValue: string, caretPos: number) => {
+    setContent(nextValue);
+    lastSelectionRef.current = { start: caretPos, end: caretPos };
+    requestAnimationFrame(() => {
+      const el = bodyTextareaRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(caretPos, caretPos);
+    });
+  };
+
+  const insertWikiLink = (target: Note) => {
+    if (!wikiTrigger) return;
+    const displayTitle = (target.title || target.id)
+      .replace(/[\[\]|]/g, '')
+      .trim();
+    const token = `[[${target.id}|${displayTitle}]] `;
+    const nextContent = `${content.slice(0, wikiTrigger.start)}${token}${content.slice(
+      wikiTrigger.end
+    )}`;
+    const nextPos = wikiTrigger.start + token.length;
+    setWikiTrigger(null);
+    setWikiActiveIndex(0);
+    focusBodyWithCaret(nextContent, nextPos);
+  };
+
+  const getBodySelection = () => {
+    const el = bodyTextareaRef.current;
+    if (el && document.activeElement === el) {
+      return { start: el.selectionStart, end: el.selectionEnd };
+    }
+    const sel = lastSelectionRef.current;
+    const start = Math.max(0, Math.min(sel?.start ?? content.length, content.length));
+    const end = Math.max(start, Math.min(sel?.end ?? start, content.length));
+    return { start, end };
+  };
+
+  const wrapBodySelection = (prefix: string, suffix: string) => {
+    const { start, end } = getBodySelection();
+    const selected = content.slice(start, end);
+    const nextValue = `${content.slice(0, start)}${prefix}${selected}${suffix}${content.slice(end)}`;
+    const nextPos = selected ? start + prefix.length + selected.length + suffix.length : start + prefix.length;
+    focusBodyWithCaret(nextValue, nextPos);
+  };
+
+  const prefixBodyLine = (prefix: string) => {
+    const { start, end } = getBodySelection();
+    const lineStart = content.lastIndexOf('\n', start - 1) + 1;
+    const nextValue = `${content.slice(0, lineStart)}${prefix}${content.slice(lineStart)}`;
+    const delta = prefix.length;
+    focusBodyWithCaret(nextValue, end + delta);
+  };
+
+  const insertBodyText = (text: string, openWikiAfter = false) => {
+    const { start, end } = getBodySelection();
+    const nextValue = `${content.slice(0, start)}${text}${content.slice(end)}`;
+    const nextPos = start + text.length;
+    focusBodyWithCaret(nextValue, nextPos);
+    if (openWikiAfter) {
+      setWikiTrigger({ start, end: nextPos, query: '' });
+      setWikiActiveIndex(0);
+    }
+  };
+
+  const handleBodyBackspace = () => {
+    const { start, end } = getBodySelection();
+    if (start !== end) {
+      const nextValue = `${content.slice(0, start)}${content.slice(end)}`;
+      focusBodyWithCaret(nextValue, start);
+      detectWikiTrigger(nextValue, start);
+      return;
+    }
+    if (start === 0) return;
+    const nextValue = `${content.slice(0, start - 1)}${content.slice(end)}`;
+    focusBodyWithCaret(nextValue, start - 1);
+    detectWikiTrigger(nextValue, start - 1);
+  };
+
+  const handleBodyDeleteWord = () => {
+    const { start, end } = getBodySelection();
+    if (start !== end) {
+      const nextValue = `${content.slice(0, start)}${content.slice(end)}`;
+      focusBodyWithCaret(nextValue, start);
+      detectWikiTrigger(nextValue, start);
+      return;
+    }
+    if (start === 0) return;
+    const before = content.slice(0, start);
+    const trimmed = before.replace(/\s+$/, '');
+    const wordStart = trimmed.search(/\S+$/);
+    const cutStart =
+      wordStart >= 0
+        ? trimmed.lastIndexOf(' ', trimmed.length - 1) + 1
+        : 0;
+    const finalStart = Math.max(0, Math.min(cutStart, start - 1));
+    const nextValue = `${content.slice(0, finalStart)}${content.slice(end)}`;
+    focusBodyWithCaret(nextValue, finalStart);
+    detectWikiTrigger(nextValue, finalStart);
+  };
+
+  const handleEditorToolbarAction = (action: EditorToolbarAction) => {
+    switch (action) {
+      case 'bold':
+        wrapBodySelection('**', '**');
+        break;
+      case 'italic':
+        wrapBodySelection('*', '*');
+        break;
+      case 'highlight':
+        wrapBodySelection('==', '==');
+        break;
+      case 'code':
+        wrapBodySelection('`', '`');
+        break;
+      case 'heading':
+        prefixBodyLine('### ');
+        break;
+      case 'bullet':
+        prefixBodyLine('- ');
+        break;
+      case 'numbered':
+        prefixBodyLine('1. ');
+        break;
+      case 'quote':
+        prefixBodyLine('> ');
+        break;
+      case 'link':
+        insertBodyText('[[', true);
+        break;
+      case 'newline':
+        insertBodyText('\n');
+        break;
+      case 'backspace':
+        handleBodyBackspace();
+        break;
+      case 'deleteWord':
+        handleBodyDeleteWord();
+        break;
+    }
   };
 
   const handleInsertSketch = (sketch: NoteSketch) => {
@@ -273,14 +551,16 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
       .filter(Boolean);
 
     const combinedLinks: NoteLink[] = [...attachedLinks];
-    if (
-      initialTargetId &&
-      !combinedLinks.some((l) => l.targetId === initialTargetId)
-    ) {
-      combinedLinks.push({
-        targetId: initialTargetId,
-        relationship: initialRelationship,
-      });
+    for (const row of linkRows) {
+      if (
+        row.targetId &&
+        !combinedLinks.some((l) => l.targetId === row.targetId)
+      ) {
+        combinedLinks.push({
+          targetId: row.targetId,
+          relationship: row.relationship,
+        });
+      }
     }
 
     const now = Date.now();
@@ -345,8 +625,12 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-capture-heading"
-      className="no-print fixed inset-0 z-50 flex flex-col bg-[var(--canvas)] text-[var(--text-primary)]"
+      className="no-print fixed inset-0 z-50 bg-[var(--canvas)] text-[var(--text-primary)] overflow-hidden"
     >
+      <div
+        style={viewportStyle}
+        className="w-full h-full flex flex-col bg-[var(--canvas)]"
+      >
       {/* Sticky Full-Width Top Bar */}
       <header className="px-4 sm:px-8 py-3 border-b border-[var(--border)]/70 bg-[var(--surface)]/90 backdrop-blur-md shrink-0">
         <div className="flex items-center justify-between gap-3">
@@ -389,33 +673,33 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
       {/* Generous Full-Height Centered Writing Canvas */}
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain paper-scroll flex flex-col">
         <div className="w-full max-w-4xl mx-auto px-5 sm:px-10 py-6 sm:py-8 pb-10 md:pb-[max(1.5rem,env(safe-area-inset-bottom))] flex-1 flex flex-col gap-5">
-          {/* Subtle Note Type Hint */}
-          <div className={`text-sm font-medium ${meta.accentTextClass}`}>
-            {meta.description}
-          </div>
-
           {/* Editorial Title Input */}
-          <div>
+          <div className="pb-3 border-b border-[var(--border)]/70">
+            <div className="text-xs font-mono tabular-nums text-[var(--text-muted)] mb-1.5">
+              ID: {previewId}
+            </div>
             <label htmlFor="capture-title" className="sr-only">
               Note Title
             </label>
-            <input
+            <textarea
               ref={titleInputRef}
               id="capture-title"
-              type="text"
+              rows={1}
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
                 setErrorMsg(null);
+                e.currentTarget.style.height = 'auto';
+                e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
               }}
-              placeholder={
-                noteType === 'fleeting'
-                  ? 'Note title or core question...'
-                  : noteType === 'literature'
-                  ? 'Author — Core claim or excerpt title...'
-                  : 'State one atomic idea as a clear title...'
-              }
-              className="w-full bg-transparent font-serif text-xl md:text-[30px] font-medium tracking-tight leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/65 focus:outline-none pb-3 border-b border-[var(--border)]/70"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
+                  e.preventDefault();
+                  bodyTextareaRef.current?.focus();
+                }
+              }}
+              placeholder="Title"
+              className="w-full resize-none overflow-hidden bg-transparent font-serif text-xl md:text-[30px] font-medium tracking-tight leading-snug text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/65 focus:outline-none block"
             />
           </div>
 
@@ -437,58 +721,6 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
             </div>
           )}
 
-          {/* Touch-Friendly Link Note Action Row (ideal for Apple Pencil Scribble) */}
-          {!isSketching && (
-            <div className="shrink-0 flex flex-wrap items-center gap-2 -mt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  recordBodySelection();
-                  setLinkPickerOpen(true);
-                }}
-                aria-haspopup="dialog"
-                className="min-h-[44px] px-3.5 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-muted)] text-sm font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shadow-2xs"
-              >
-                <IconLinkPlus className="w-4 h-4 shrink-0" stroke={1.75} aria-hidden="true" />
-                <span>Link Note</span>
-              </button>
-
-              {attachedLinks.map((link) => {
-                const target = notesMap.get(link.targetId);
-                const relMeta = RELATIONSHIP_META[link.relationship];
-                const RelIcon = RELATIONSHIP_ICON[link.relationship];
-                return (
-                  <span
-                    key={link.targetId}
-                    className="inline-flex items-center gap-1.5 pl-3 pr-1 min-h-[38px] rounded-full bg-[var(--surface-muted)]/70 border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] max-w-[240px]"
-                  >
-                    <RelIcon
-                      className="w-3.5 h-3.5 shrink-0"
-                      stroke={1.75}
-                      style={{ color: relMeta.colorVar }}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate text-[var(--text-primary)]">
-                      {target?.title || link.targetId}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setAttachedLinks((prev) =>
-                          prev.filter((l) => l.targetId !== link.targetId)
-                        )
-                      }
-                      aria-label={`Remove link to ${target?.title || link.targetId}`}
-                      className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)] transition-colors cursor-pointer shrink-0"
-                    >
-                      <IconX className="w-3.5 h-3.5" stroke={1.75} />
-                    </button>
-                  </span>
-                );
-              })}
-            </div>
-          )}
-
           {/* Expanding Writing Body or Sketch Canvas */}
           {isSketching ? (
             <div className="flex-1 min-h-[280px] flex flex-col">
@@ -499,7 +731,51 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
               />
             </div>
           ) : (
-            <div className="flex-1 flex flex-col min-h-[130px] md:min-h-[260px]">
+            <div className="flex-1 flex flex-col min-h-[80px] relative">
+              {/* Unified Formatting & Apple Pencil Helper Toolbar */}
+              <MarkdownEditorToolbar
+                onAction={handleEditorToolbarAction}
+                className="mb-2"
+              />
+
+              {/* Inline [[ / [ [ Card-Link Autocomplete Popover */}
+              {wikiTrigger && wikiSuggestions.length > 0 && (
+                <ul
+                  role="listbox"
+                  aria-label="Link to card"
+                  className="absolute left-0 right-0 top-12 z-[60] bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-xl max-h-56 overflow-y-auto py-1"
+                >
+                  {wikiSuggestions.map((note, idx) => {
+                    const active = idx === wikiActiveIndex;
+                    return (
+                      <li key={note.id} role="option" aria-selected={active}>
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.preventDefault()}
+                          onClick={() => insertWikiLink(note)}
+                          onMouseEnter={() => setWikiActiveIndex(idx)}
+                          className={`w-full px-3.5 py-2 text-left text-sm flex items-center gap-2 transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
+                              : 'text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]/60 hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          <NoteTypeIcon type={note.type} className="w-4 h-4 shrink-0" />
+                          <span className="truncate">
+                            <span className="font-mono text-xs text-[var(--text-muted)] mr-1.5">
+                              {note.id} —
+                            </span>
+                            <span className="font-medium text-[var(--text-primary)]">
+                              {note.title || 'Untitled note'}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
               <label htmlFor="capture-body" className="sr-only">
                 Note Content
               </label>
@@ -508,18 +784,46 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 id="capture-body"
                 value={content}
                 onChange={(e) => {
-                  setContent(e.target.value);
+                  const nextVal = e.target.value;
+                  const caret = e.target.selectionStart;
+                  setContent(nextVal);
                   lastSelectionRef.current = {
-                    start: e.target.selectionStart,
+                    start: caret,
                     end: e.target.selectionEnd,
                   };
+                  detectWikiTrigger(nextVal, caret);
+                }}
+                onKeyDown={(e) => {
+                  if (!wikiTrigger || wikiSuggestions.length === 0) return;
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    setWikiActiveIndex((prev) =>
+                      (prev + 1) % wikiSuggestions.length
+                    );
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setWikiActiveIndex((prev) =>
+                      (prev - 1 + wikiSuggestions.length) %
+                      wikiSuggestions.length
+                    );
+                  } else if (e.key === 'Enter' || e.key === 'Tab') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const chosen =
+                      wikiSuggestions[wikiActiveIndex] ?? wikiSuggestions[0];
+                    if (chosen) insertWikiLink(chosen);
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setWikiTrigger(null);
+                  }
                 }}
                 onSelect={recordBodySelection}
                 onKeyUp={recordBodySelection}
                 onClick={recordBodySelection}
                 onBlur={recordBodySelection}
-                placeholder="Write in Markdown (Apple Pencil Scribble converts to text; attach freehand sketches on the card)... Type [[ to link a note."
-                className="w-full flex-1 min-h-[130px] md:min-h-[260px] bg-transparent resize-none text-base sm:text-[17px] leading-relaxed text-[var(--text-primary)]/90 placeholder:text-[var(--text-muted)] focus:outline-none"
+                placeholder="Write..."
+                className="w-full flex-1 min-h-[80px] bg-transparent resize-none text-base sm:text-[17px] leading-relaxed text-[var(--text-primary)]/90 placeholder:text-[var(--text-muted)] focus:outline-none"
               />
             </div>
           )}
@@ -542,93 +846,212 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
             </p>
           )}
 
-          {/* Quiet Bottom Metadata Section (Tags, Optional Link, Optional Card ID) */}
+          {/* Quiet Bottom Metadata Section (Tags, Links) */}
           <div className="shrink-0 pt-5 border-t border-[var(--border)]/70 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 text-sm">
+            <div className="space-y-4 text-sm">
               {/* Tags */}
-              <div className="md:col-span-5">
+              <div className="w-full relative">
                 <label
                   htmlFor="capture-tags"
                   className="block text-[var(--text-secondary)] font-medium mb-1.5"
                 >
                   Tags
                 </label>
+                {showTagSuggestions && (
+                  <ul
+                    role="listbox"
+                    aria-label="Matching tags"
+                    className="absolute bottom-full left-0 right-0 mb-1.5 z-50 bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-lg max-h-48 overflow-y-auto py-1"
+                  >
+                    {matchingTagSuggestions.map(({ tag, count }, idx) => {
+                      const active = idx === activeTagIndex;
+                      return (
+                        <li
+                          key={tag}
+                          role="option"
+                          aria-selected={active}
+                        >
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              selectTagSuggestion(tag);
+                            }}
+                            onMouseEnter={() => setActiveTagIndex(idx)}
+                            className={`w-full px-3.5 py-2 text-left text-sm flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
+                                : 'text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]/60 hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            <span className="truncate font-medium">#{tag}</span>
+                            <span className="text-xs text-[var(--text-muted)] tabular-nums shrink-0">
+                              {count}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
                 <input
+                  ref={tagsInputRef}
                   id="capture-tags"
                   type="text"
+                  autoComplete="off"
                   value={tagsRaw}
-                  onChange={(e) => setTagsRaw(e.target.value)}
+                  onChange={(e) => {
+                    setTagsRaw(e.target.value);
+                    setTagMenuOpen(true);
+                    setActiveTagIndex(0);
+                  }}
+                  onFocus={() => setTagMenuOpen(true)}
+                  onBlur={() => setTagMenuOpen(false)}
+                  onKeyDown={(e) => {
+                    if (!showTagSuggestions) return;
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setActiveTagIndex((prev) =>
+                        (prev + 1) % matchingTagSuggestions.length
+                      );
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setActiveTagIndex((prev) =>
+                        (prev - 1 + matchingTagSuggestions.length) %
+                        matchingTagSuggestions.length
+                      );
+                    } else if (e.key === 'Enter' || e.key === 'Tab') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const chosen =
+                        matchingTagSuggestions[activeTagIndex] ??
+                        matchingTagSuggestions[0];
+                      if (chosen) selectTagSuggestion(chosen.tag);
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setTagMenuOpen(false);
+                    }
+                  }}
                   placeholder="inbox, cognition, reading"
                   className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl px-3.5 min-h-[44px] text-base md:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
                 />
               </div>
 
-              {/* Link to Note (Optional) — Custom TouchSelect Dropdowns */}
-              <div className="md:col-span-7">
+              {/* Links — Custom TouchSelect Dropdowns */}
+              <div className="w-full">
                 <label
-                  htmlFor="capture-link-target"
-                  className="flex items-center gap-1.5 text-[var(--text-secondary)] font-medium mb-1.5"
+                  htmlFor="capture-link-target-0"
+                  className="block text-[var(--text-secondary)] font-medium mb-1.5"
                 >
-                  <IconLink className="w-3.5 h-3.5" stroke={1.75} aria-hidden="true" />
-                  <span>Link to note (optional)</span>
+                  Links
                 </label>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  <TouchSelect
-                    id="capture-link-relationship"
-                    options={RELATIONSHIP_SELECT_OPTIONS}
-                    value={initialRelationship}
-                    onChange={setInitialRelationship}
-                    ariaLabel="Relationship type"
-                    menuMinWidth={190}
-                    className="sm:shrink-0"
-                    triggerClassName="w-full sm:w-auto inline-flex items-center justify-between gap-2.5 min-h-[44px] pl-3.5 pr-3 rounded-xl text-sm font-medium bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface-muted)]/60 transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
-                  />
-                  <TouchSelect
-                    id="capture-link-target"
-                    options={targetNoteOptions}
-                    value={initialTargetId}
-                    onChange={setInitialTargetId}
-                    ariaLabel="Link to note"
-                    align="right"
-                    menuMinWidth={280}
-                    className="flex-1 min-w-0"
-                    triggerClassName="w-full inline-flex items-center justify-between gap-2.5 min-h-[44px] pl-3.5 pr-3 rounded-xl text-sm font-medium bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface-muted)]/60 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
-                  />
+                <div className="space-y-2">
+                  {linkRows.map((row, idx) => {
+                    const selectedInOtherRows = new Set(
+                      linkRows
+                        .filter((_, i) => i !== idx)
+                        .map((r) => r.targetId)
+                        .filter(Boolean)
+                    );
+                    const rowTargetOptions = targetNoteOptions.filter(
+                      (opt) => opt.value === '' || !selectedInOtherRows.has(opt.value)
+                    );
+
+                    return (
+                      <div
+                        key={idx}
+                        className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+                      >
+                        <TouchSelect
+                          id={`capture-link-relationship-${idx}`}
+                          options={RELATIONSHIP_SELECT_OPTIONS}
+                          value={row.relationship}
+                          onChange={(rel) =>
+                            setLinkRows((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, relationship: rel } : item
+                              )
+                            )
+                          }
+                          ariaLabel="Relationship type"
+                          menuMinWidth={190}
+                          className="sm:shrink-0"
+                          triggerClassName="w-full sm:w-auto inline-flex items-center justify-between gap-2.5 min-h-[44px] pl-3.5 pr-3 rounded-xl text-sm font-medium bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface-muted)]/60 transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
+                        />
+                        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                          <TouchSelect
+                            id={`capture-link-target-${idx}`}
+                            options={rowTargetOptions}
+                            value={row.targetId}
+                            onChange={(targetId) =>
+                              setLinkRows((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx ? { ...item, targetId } : item
+                                )
+                              )
+                            }
+                            ariaLabel="Link to note"
+                            align="right"
+                            menuMinWidth={280}
+                            className="flex-1 min-w-0"
+                            triggerClassName="w-full inline-flex items-center justify-between gap-2.5 min-h-[44px] pl-3.5 pr-3 rounded-xl text-sm font-medium bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface-muted)]/60 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[var(--text-primary)]/10 focus:border-[var(--border-strong)]"
+                          />
+                          {row.targetId !== '' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setLinkRows((prev) =>
+                                  prev.length <= 1
+                                    ? [{ relationship: 'related', targetId: '' }]
+                                    : prev.filter((_, i) => i !== idx)
+                                )
+                              }
+                              aria-label="Remove link"
+                              className="w-9 h-9 rounded-xl inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer shrink-0"
+                            >
+                              <IconX className="w-4 h-4" stroke={1.75} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {linkRows.some((l) => l.targetId !== '') && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLinkRows((prev) => [
+                          ...prev,
+                          { relationship: 'related', targetId: '' },
+                        ])
+                      }
+                      className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] py-1 cursor-pointer transition-colors"
+                    >
+                      + Add link
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* Quiet Read-Only Auto ID Preview Pill & Keyboard Shortcut Hint */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-full bg-[var(--surface-muted)]/75 border border-[var(--border)]/80 text-xs text-[var(--text-secondary)]">
-                  <span>Auto ID:</span>
-                  <span className="font-mono tabular-nums font-semibold text-[var(--text-primary)]">
-                    {previewId}
-                  </span>
+            {/* Desktop Keyboard Shortcut Hint */}
+            {!isCoarsePointer && (
+              <div className="hidden lg:flex justify-end pt-1">
+                <span className="text-xs text-[var(--text-muted)]">
+                  Press ⌘/Ctrl + Enter to save · Esc to cancel
                 </span>
-                <button
-                  type="button"
-                  onClick={onOpenSettings}
-                  className="inline-flex items-center gap-1 px-2.5 min-h-[44px] rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <IconSettings className="w-3.5 h-3.5 shrink-0" stroke={1.75} aria-hidden="true" />
-                  <span>Change format</span>
-                </button>
               </div>
-
-              <span className="text-xs text-[var(--text-muted)] hidden sm:inline">
-                Press ⌘/Ctrl + Enter to save · Esc to cancel
-              </span>
-            </div>
+            )}
           </div>
         </div>
+      </div>
       </div>
       <NoteLinkPickerSheet
         isOpen={linkPickerOpen}
         notes={sortedTargets}
         existingLinkedIds={linkedIdSet}
-        defaultRelationship={initialRelationship}
+        defaultRelationship={linkRows[0]?.relationship ?? 'related'}
         onSelectNote={handleSelectLinkedNote}
         onClose={() => setLinkPickerOpen(false)}
       />
