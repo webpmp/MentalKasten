@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screenshots/rolodex.png" alt="MentalKasten Rolodex View" width="100%" />
+  <img src="docs/screenshots/rolodex.png" alt="MentalKasten Rolodex View" width="50%" />
 </p>
 
 # MentalKasten
