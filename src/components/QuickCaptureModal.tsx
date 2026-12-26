@@ -3,6 +3,7 @@ import {
   IconAlertTriangle,
   IconBook,
   IconBrush,
+  IconChevronDown,
   IconCircleCheck,
   IconLink,
   IconStack2,
@@ -106,6 +107,30 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
     query: string;
   } | null>(null);
   const [wikiActiveIndex, setWikiActiveIndex] = useState(0);
+  const [typeMenuOpen, setTypeMenuOpen] = useState(false);
+  const typeMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!typeMenuOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (typeMenuRef.current && !typeMenuRef.current.contains(e.target as Node)) {
+        setTypeMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setTypeMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [typeMenuOpen]);
 
   const isCoarsePointer = useMemo(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -163,6 +188,7 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
     setActiveTagIndex(0);
     setWikiTrigger(null);
     setWikiActiveIndex(0);
+    setTypeMenuOpen(false);
     lastSelectionRef.current = null;
     requestAnimationFrame(() => {
       if (titleInputRef.current) {
@@ -632,41 +658,109 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
         className="w-full h-full flex flex-col bg-[var(--canvas)]"
       >
       {/* Sticky Full-Width Top Bar */}
-      <header className="px-4 sm:px-8 py-3 border-b border-[var(--border)]/70 bg-[var(--surface)]/90 backdrop-blur-md shrink-0">
-        <div className="flex items-center justify-between gap-3">
-          {/* Left: Clean Cancel Action (no cramped title beside action) */}
-          <div className="flex items-center shrink-0">
-            <h2 id="quick-capture-heading" className="sr-only">
-              Quick Capture
-            </h2>
+      <header className="bg-[var(--surface)]/90 backdrop-blur-md shrink-0">
+        {/* Phone (< md): Single-Row Header */}
+        <div className="flex md:hidden items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--border)]/70">
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] min-h-[40px] px-1 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            Cancel
+          </button>
+
+          <div ref={typeMenuRef} className="relative shrink-0">
             <button
               type="button"
-              onClick={onClose}
-              className="inline-flex items-center justify-center px-2 md:px-3.5 min-h-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-full transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              onClick={() => setTypeMenuOpen((prev) => !prev)}
+              aria-haspopup="menu"
+              aria-expanded={typeMenuOpen}
+              aria-label={`Note type: ${NOTE_TYPE_META[noteType].label}`}
+              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-sm font-medium text-[var(--text-primary)] cursor-pointer whitespace-nowrap"
             >
-              Cancel
+              <NoteTypeIcon type={noteType} className="w-4 h-4 shrink-0" />
+              <span>{NOTE_TYPE_META[noteType].label}</span>
+              <IconChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" stroke={1.75} aria-hidden="true" />
             </button>
+
+            {typeMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Note type"
+                className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 z-[60] min-w-[160px] bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-xl p-1"
+              >
+                {(['fleeting', 'literature', 'permanent'] as NoteType[]).map((t) => {
+                  const active = noteType === t;
+                  return (
+                    <button
+                      key={t}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      onClick={() => {
+                        handleTypeSelect(t);
+                        setTypeMenuOpen(false);
+                      }}
+                      className={`w-full px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-[var(--surface-muted)] text-[var(--text-primary)]'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--surface-muted)]/60 hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <NoteTypeIcon type={t} className="w-4 h-4 shrink-0" />
+                      <span>{NOTE_TYPE_META[t].label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Center (Wide Tablet / Desktop): Note Type Segmented Pill */}
-          <div className="hidden lg:flex items-center justify-center shrink-0">
-            {typeSegmentedControl}
-          </div>
-
-          {/* Right: Primary Save Card CTA */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="submit"
-              className="px-5 min-h-[44px] text-sm font-medium theme-cta rounded-full transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Save Card
-            </button>
-          </div>
+          <button
+            type="submit"
+            className="px-4 h-9 rounded-full theme-cta text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            Save Card
+          </button>
         </div>
 
-        {/* Compact Centered Note Type Segmented Pill Row for Phone & Portrait iPad */}
-        <div className="lg:hidden mt-2.5 flex justify-center overflow-x-auto no-scrollbar">
-          {typeSegmentedControl}
+        {/* Tablet & Desktop (md+): Existing 2-Row / 1-Row Header */}
+        <div className="hidden md:block px-4 sm:px-8 py-3 border-b border-[var(--border)]/70">
+          <div className="flex items-center justify-between gap-3">
+            {/* Left: Clean Cancel Action (no cramped title beside action) */}
+            <div className="flex items-center shrink-0">
+              <h2 id="quick-capture-heading" className="sr-only">
+                Quick Capture
+              </h2>
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex items-center justify-center px-2 md:px-3.5 min-h-[44px] text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] rounded-full transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Cancel
+              </button>
+            </div>
+
+            {/* Center (Wide Tablet / Desktop): Note Type Segmented Pill */}
+            <div className="hidden lg:flex items-center justify-center shrink-0">
+              {typeSegmentedControl}
+            </div>
+
+            {/* Right: Primary Save Card CTA */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="submit"
+                className="px-5 min-h-[44px] text-sm font-medium theme-cta rounded-full transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Save Card
+              </button>
+            </div>
+          </div>
+
+          {/* Compact Centered Note Type Segmented Pill Row for Portrait iPad */}
+          <div className="lg:hidden mt-2.5 flex justify-center overflow-x-auto no-scrollbar">
+            {typeSegmentedControl}
+          </div>
         </div>
       </header>
 
@@ -823,8 +917,13 @@ export const QuickCaptureModal: React.FC<QuickCaptureModalProps> = ({
                 onClick={recordBodySelection}
                 onBlur={recordBodySelection}
                 placeholder="Write..."
-                className="w-full flex-1 min-h-[80px] bg-transparent resize-none text-base sm:text-[17px] leading-relaxed text-[var(--text-primary)]/90 placeholder:text-[var(--text-muted)] focus:outline-none"
+                className="w-full flex-1 min-h-[80px] mt-3.5 bg-transparent resize-none text-base sm:text-[17px] leading-relaxed text-[var(--text-primary)]/90 placeholder:text-[var(--text-muted)] focus:outline-none"
               />
+              <div className="text-[11px] font-mono tabular-nums text-[var(--text-muted)] text-right pt-1 shrink-0">
+                {content.length > 500
+                  ? `${content.length} / 500 chars · ${Math.ceil(content.length / 500)} cards`
+                  : `${content.length} / 500 chars`}
+              </div>
             </div>
           )}
 

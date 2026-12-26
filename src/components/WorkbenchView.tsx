@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   IconAlertTriangle,
   IconBrush,
@@ -125,6 +125,18 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
   const [wikiHighlightIdx, setWikiHighlightIdx] = useState(0);
 
   const draftTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = draftTextareaRef.current;
+    if (!el || isPreview || isSketching) return;
+    const resize = () => {
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, [draft.content, isPreview, isSketching]);
   const wikiPopoverRef = useRef<HTMLDivElement | null>(null);
 
   const dismissWikiPicker = (restoreFocus = false) => {
@@ -269,20 +281,20 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
     };
   }, [cluster, inspectedNodeId]);
 
-  const wordCount = useMemo(() => {
+  const charCount = useMemo(() => {
     const combined = `${draft.title}\n${draft.content}`;
     const visible = combined
       .replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, '$1')
       .replace(/\[\[([^\]]+)\]\]/g, '$1')
-      .replace(/[#*=`>]/g, ' ');
-    const trimmed = visible.trim();
-    return trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+      .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gm, '')
+      .replace(/(\*\*|__|\*|_|==|`)/g, '');
+    return visible.trim().length;
   }, [draft.title, draft.content]);
   const draftPages = useMemo(
     () => paginateMarkdownContent(draft.content, 500),
     [draft.content]
   );
-  const cardCount = Math.max(1, draftPages.length);
+  const cardCount = Math.max(1, Math.ceil(charCount / 500));
 
   const appendNoteToDraft = (note: Note) => {
     const snippet = formatSnippetForDraft(note);
@@ -671,9 +683,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               ·
             </span>
-            <span>
-              {wordCount} {wordCount === 1 ? 'word' : 'words'}
-            </span>
+            <span>{charCount}/500</span>
             <span className="text-[var(--border-strong)]" aria-hidden="true">
               ·
             </span>
@@ -806,7 +816,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
         )}
 
         {/* Generous Manuscript Paper Interior */}
-        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col px-5 sm:px-10 py-6 sm:py-8 pb-20 md:pb-8">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col px-5 sm:px-10 py-6 sm:py-8 pb-24 md:pb-10">
           {!isSketching && (
             <textarea
               ref={titleRef}
@@ -877,6 +887,10 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
             </div>
           ) : (
             <div className="relative flex-1 flex flex-col min-h-[420px]">
+              <MarkdownEditorToolbar
+                onAction={handleDraftToolbarAction}
+                className="mb-3.5"
+              />
               <textarea
                 ref={draftTextareaRef}
                 value={draft.content}
@@ -885,7 +899,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
                 onFocus={() => setIsDraftFocused(true)}
                 onBlur={() => setIsDraftFocused(false)}
                 placeholder="Write in Markdown (or use Apple Pencil Scribble)... Open Pull Notes to insert cards, or type [[ to link a note."
-                className="w-full flex-1 min-h-[380px] bg-transparent resize-none text-base sm:text-[17px] leading-relaxed text-[var(--text-primary)]/90 placeholder:text-[var(--text-muted)] focus:outline-none paper-scroll"
+                className="w-full min-h-[260px] bg-transparent resize-none overflow-hidden text-base sm:text-[17px] leading-relaxed text-[var(--text-primary)]/90 placeholder:text-[var(--text-muted)] focus:outline-none"
               />
 
               {/* [[ Wikilink Autocomplete Popover */}
@@ -909,14 +923,7 @@ export const WorkbenchView: React.FC<WorkbenchViewProps> = ({
           )}
         </div>
 
-        {/* Touch-Friendly Markdown Formatting Toolbar (visible while drafting or using link picker) */}
-        {!isPreview && !isSketching && (isDraftFocused || wikiPicker !== null) && (
-          <div className="px-5 sm:px-10 py-2">
-            <MarkdownEditorToolbar onAction={handleDraftToolbarAction} />
-          </div>
-        )}
-
-        {/* Attached Transparent Sketches beneath Formatting Toolbar */}
+        {/* Attached Transparent Sketches beneath Body Editor */}
         {!isPreview && !isSketching && draft.sketches && draft.sketches.length > 0 && (
           <div className="px-5 sm:px-10 pb-6 pt-4 border-t border-[var(--border)]/60">
             <SketchGallery

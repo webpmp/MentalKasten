@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { IconX } from '@tabler/icons-react';
@@ -54,9 +54,28 @@ export const NamingHelpSheet: React.FC<NamingHelpSheetProps> = ({
   isOpen,
   onClose,
 }) => {
+  const [dragY, setDragY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStartYRef = useRef<number | null>(null);
+  const dragStartTimeRef = useRef<number>(0);
+  const dragYRef = useRef(0);
+  const dismissTimerRef = useRef<number | null>(null);
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLDivElement | null>(null);
+
   // Close on Escape and lock background scroll while open
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      if (dismissTimerRef.current !== null) {
+        window.clearTimeout(dismissTimerRef.current);
+        dismissTimerRef.current = null;
+      }
+      setDragY(0);
+      dragYRef.current = 0;
+      setIsDragging(false);
+      dragStartYRef.current = null;
+      return;
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -70,6 +89,89 @@ export const NamingHelpSheet: React.FC<NamingHelpSheetProps> = ({
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleTouchStart = (e: TouchEvent, fromBody: boolean) => {
+      if (window.innerWidth >= 768) return;
+      if (fromBody && scrollBodyRef.current && scrollBodyRef.current.scrollTop > 0) {
+        return;
+      }
+      dragStartYRef.current = e.touches[0].clientY;
+      dragStartTimeRef.current = Date.now();
+      dragYRef.current = 0;
+      setIsDragging(true);
+    };
+
+    const handleTouchMove = (e: TouchEvent, fromBody: boolean) => {
+      if (dragStartYRef.current === null) return;
+      if (fromBody && scrollBodyRef.current && scrollBodyRef.current.scrollTop > 0) {
+        dragStartYRef.current = null;
+        setIsDragging(false);
+        setDragY(0);
+        dragYRef.current = 0;
+        return;
+      }
+      const deltaY = Math.max(0, e.touches[0].clientY - dragStartYRef.current);
+      if (deltaY > 0 && e.cancelable) {
+        e.preventDefault();
+      }
+      dragYRef.current = deltaY;
+      setDragY(deltaY);
+    };
+
+    const handleTouchEnd = () => {
+      if (dragStartYRef.current === null) return;
+      const currentDragY = dragYRef.current;
+      const elapsed = Math.max(1, Date.now() - dragStartTimeRef.current);
+      const velocity = currentDragY / elapsed;
+      const shouldDismiss = currentDragY > 110 || (currentDragY > 45 && velocity > 0.5);
+
+      dragStartYRef.current = null;
+      setIsDragging(false);
+
+      if (shouldDismiss) {
+        setDragY(window.innerHeight);
+        dismissTimerRef.current = window.setTimeout(() => {
+          dismissTimerRef.current = null;
+          onClose();
+        }, 220);
+      } else {
+        dragYRef.current = 0;
+        setDragY(0);
+      }
+    };
+
+    const header = headerRef.current;
+    const body = scrollBodyRef.current;
+    const onHeaderStart = (e: TouchEvent) => handleTouchStart(e, false);
+    const onHeaderMove = (e: TouchEvent) => handleTouchMove(e, false);
+    const onBodyStart = (e: TouchEvent) => handleTouchStart(e, true);
+    const onBodyMove = (e: TouchEvent) => handleTouchMove(e, true);
+
+    header?.addEventListener('touchstart', onHeaderStart, { passive: true });
+    header?.addEventListener('touchmove', onHeaderMove, { passive: false });
+    header?.addEventListener('touchend', handleTouchEnd, { passive: true });
+    header?.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+
+    body?.addEventListener('touchstart', onBodyStart, { passive: true });
+    body?.addEventListener('touchmove', onBodyMove, { passive: false });
+    body?.addEventListener('touchend', handleTouchEnd, { passive: true });
+    body?.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+
+    return () => {
+      header?.removeEventListener('touchstart', onHeaderStart);
+      header?.removeEventListener('touchmove', onHeaderMove);
+      header?.removeEventListener('touchend', handleTouchEnd);
+      header?.removeEventListener('touchcancel', handleTouchEnd);
+
+      body?.removeEventListener('touchstart', onBodyStart);
+      body?.removeEventListener('touchmove', onBodyMove);
+      body?.removeEventListener('touchend', handleTouchEnd);
+      body?.removeEventListener('touchcancel', handleTouchEnd);
     };
   }, [isOpen, onClose]);
 
@@ -108,43 +210,37 @@ export const NamingHelpSheet: React.FC<NamingHelpSheetProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 32, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+            style={{
+              transform: `translateY(${dragY}px)`,
+              transition: isDragging
+                ? 'none'
+                : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
             className="relative z-10 w-full max-w-3xl max-h-[85dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.28)] overflow-hidden"
           >
-            {/* Mobile Grab Handle */}
-            <div className="sm:hidden flex justify-center pt-3 pb-1 shrink-0">
-              <span
-                className="w-10 h-1 rounded-full bg-[var(--border-strong)]/70"
-                aria-hidden="true"
-              />
-            </div>
+            {/* Mobile Grab Handle + Swipeable Header */}
+            <div ref={headerRef} className="shrink-0 touch-pan-x">
+              <div className="sm:hidden flex justify-center pt-3 pb-1">
+                <span
+                  className="w-10 h-1 rounded-full bg-[var(--border-strong)]/70"
+                  aria-hidden="true"
+                />
+              </div>
 
-            {/* Sheet Header */}
-            <div className="px-6 sm:px-7 pt-4 pb-4 border-b border-[var(--border)]/50 flex items-center justify-between gap-3 shrink-0">
-              <div className="min-w-0">
+              {/* Sheet Header */}
+              <div className="px-6 sm:px-7 pt-4 pb-4 border-b border-[var(--border)]/50 flex items-center justify-between gap-3">
                 <h2
                   id="naming-help-sheet-title"
                   className="text-lg font-semibold text-[var(--text-primary)] truncate leading-snug"
                 >
                   MentalKasten Guide
                 </h2>
-                <p className="text-sm text-[var(--text-secondary)] truncate mt-0.5">
-                  Inline wiki-links, aliases, and Zettelkasten title patterns
-                </p>
-              </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-5 min-h-[44px] text-sm font-medium theme-cta rounded-full transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  Done
-                </button>
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Close MentalKasten Guide"
-                  className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
+                  className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer shrink-0"
                 >
                   <IconX className="w-5 h-5" stroke={1.75} />
                 </button>
@@ -153,6 +249,7 @@ export const NamingHelpSheet: React.FC<NamingHelpSheetProps> = ({
 
             {/* Scrollable Body */}
             <div
+              ref={scrollBodyRef}
               onWheel={(e) => e.stopPropagation()}
               onTouchMove={(e) => e.stopPropagation()}
               className="flex-1 min-h-0 overflow-y-auto overscroll-contain paper-scroll px-6 sm:px-7 py-6 space-y-8 pb-[calc(1.75rem+env(safe-area-inset-bottom))]"
@@ -195,7 +292,7 @@ export const NamingHelpSheet: React.FC<NamingHelpSheetProps> = ({
                       <code className="font-mono text-[12.5px] bg-[var(--surface)] px-1.5 py-0.5 rounded">
                         [[
                       </code>{' '}
-                      or tap <span className="font-medium text-[var(--text-primary)]">Link [[</span>{' '}
+                      or tap <span className="font-medium text-[var(--text-primary)]">the link icon in the editor toolbar</span>{' '}
                       at any cursor position—or highlight text first to turn it into an alias.
                     </p>
                   </div>
